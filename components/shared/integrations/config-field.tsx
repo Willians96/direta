@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { EXEMPLO_SEGREDO } from "@/lib/integrations-constantes";
 
 /**
  * Campo de configuração reutilizável (usado nas telas de Integrações).
@@ -81,9 +82,14 @@ export function Campo({
             type={secret && !visivel ? "password" : "text"}
             placeholder={
               placeholder ||
-              (status.configurada ? "deixe em branco para manter o valor atual" : "não configurado")
+              (status.configurada
+                ? "deixe em branco para manter o valor atual"
+                : EXEMPLO_SEGREDO)
             }
-            autoComplete="off"
+            // "new-password" impede o navegador (e o gerenciador de senhas) de
+            // restaurar/preencher um valor antigo neste campo — era o que fazia
+            // sobrar no campo um exemplo de outra pessoa, parecendo gravado.
+            autoComplete={secret ? "new-password" : "off"}
             className={secret ? "pr-10" : ""}
           />
           {secret && (

@@ -11,6 +11,7 @@ import {
   type ActionState,
 } from "@/lib/actions/integrations";
 import { Campo, type StatusCampo } from "@/components/shared/integrations/config-field";
+import { EXEMPLO_SEGREDO } from "@/lib/integrations-constantes";
 
 /**
  * Formulário da análise por IA (chave do provedor).
@@ -74,6 +75,7 @@ export function IaConfigForm({
           description="A chave do provedor de IA (MiniMax, Anthropic ou outro compatível com o protocolo messages)."
           status={status.apiKey}
           secret
+          placeholder={EXEMPLO_SEGREDO}
         />
 
         <Campo

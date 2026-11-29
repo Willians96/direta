@@ -12,6 +12,7 @@ import {
   type ActionState,
 } from "@/lib/actions/integrations";
 import { Campo, type StatusCampo } from "@/components/shared/integrations/config-field";
+import { EXEMPLO_SEGREDO } from "@/lib/integrations-constantes";
 
 /**
  * Formulário de configuração do WhatsApp (Meta Cloud API).
@@ -86,6 +87,7 @@ export function WhatsappConfigForm({
           description="Em Configurações do App → Básico → App Secret (32 caracteres). É o que valida a assinatura das mensagens — sem ele o webhook recusa tudo."
           status={status.appSecret}
           secret
+          placeholder={EXEMPLO_SEGREDO}
         />
 
         <Campo
@@ -94,6 +96,7 @@ export function WhatsappConfigForm({
           description="Gerado em WhatsApp → Configuração → Tokens de acesso. Usado para enviar mensagens (Fase 3) e no botão de teste."
           status={status.accessToken}
           secret
+          placeholder={EXEMPLO_SEGREDO}
         />
 
         <Campo
@@ -101,6 +104,7 @@ export function WhatsappConfigForm({
           label="Phone Number ID"
           description="O identificador do número de WhatsApp (em WhatsApp → Configuração → Números de telefone). Não é secreto."
           status={status.phoneNumberId}
+          placeholder="123456789012345"
         />
 
         <Campo
@@ -111,6 +115,7 @@ export function WhatsappConfigForm({
           secret
           copiável
           valorInicial={verifyToken}
+          placeholder={EXEMPLO_SEGREDO}
         />
 
         {estado && (
