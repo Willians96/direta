@@ -26,12 +26,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  createCourseAction,
-  updateCourseAction,
-  type ActionState,
-} from "@/lib/actions/courses";
+import { createCourseAction, updateCourseAction, type ActionState } from "@/lib/actions/courses";
 import { rotuloPagamento } from "@/lib/registries";
+import {
+  CourseModulesField,
+  type CourseModuleInput,
+} from "@/components/shared/courses/course-modules-field";
 
 const courseSchema = z.object({
   name: z.string().min(3, "Mínimo 3 caracteres"),
@@ -59,12 +59,19 @@ interface CourseFormDialogProps {
     syllabus: string | null;
     status: string;
     paymentMethods?: PaymentMethod[];
+    modules?: CourseModuleInput[];
   };
   /** Formas de pagamento ativas (Administração › Formas de pagamento). */
   formasPagamento: { value: string; label: string }[];
+  /** Nomes de módulos já usados em outros cursos (sugestões no autocomplete). */
+  catalogoModulos?: string[];
 }
 
-export function CourseFormDialog({ course, formasPagamento }: CourseFormDialogProps) {
+export function CourseFormDialog({
+  course,
+  formasPagamento,
+  catalogoModulos = [],
+}: CourseFormDialogProps) {
   const isEdit = !!course;
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -73,6 +80,7 @@ export function CourseFormDialog({ course, formasPagamento }: CourseFormDialogPr
   );
   const [newMethod, setNewMethod] = useState<string>("");
   const [newDetails, setNewDetails] = useState<string>("");
+  const [modules, setModules] = useState<CourseModuleInput[]>(course?.modules ?? []);
 
   const {
     register,
@@ -108,6 +116,7 @@ export function CourseFormDialog({ course, formasPagamento }: CourseFormDialogPr
     if (!open) {
       reset();
       setPaymentMethods(course?.paymentMethods ?? []);
+      setModules(course?.modules ?? []);
     }
   }, [open, reset, course]);
 
@@ -139,6 +148,12 @@ export function CourseFormDialog({ course, formasPagamento }: CourseFormDialogPr
       formData.append("paymentMethod", p.method);
       if (p.details) formData.append("paymentDetails", p.details);
     });
+    // Módulos do curso (nome + carga horária, na ordem da tela)
+    modules.forEach((m) => {
+      if (!m.name.trim()) return;
+      formData.append("moduleName", m.name.trim());
+      formData.append("moduleHours", String(m.hours ?? 0));
+    });
 
     startTransition(async () => {
       const action = isEdit
@@ -151,6 +166,7 @@ export function CourseFormDialog({ course, formasPagamento }: CourseFormDialogPr
         setOpen(false);
         reset();
         setPaymentMethods([]);
+        setModules([]);
       } else {
         toast.error(result.error ?? "Erro");
       }
@@ -175,7 +191,8 @@ export function CourseFormDialog({ course, formasPagamento }: CourseFormDialogPr
         <DialogHeader>
           <DialogTitle>{isEdit ? "Editar curso" : "Novo curso"}</DialogTitle>
           <DialogDescription>
-            Cadastre um curso com carga horária, preço e formas de pagamento.
+            Cadastre um curso com carga horária, preço, módulos e formas de
+            pagamento.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
@@ -232,6 +249,13 @@ export function CourseFormDialog({ course, formasPagamento }: CourseFormDialogPr
               {...register("syllabus")}
             />
           </div>
+
+          {/* MÓDULOS DO CURSO */}
+          <CourseModulesField
+            value={modules}
+            onChange={setModules}
+            catalogo={catalogoModulos}
+          />
 
           <div className="space-y-2">
             <Label>Status</Label>

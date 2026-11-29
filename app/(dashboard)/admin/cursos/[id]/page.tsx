@@ -11,6 +11,7 @@ import {
   Pencil,
   Calendar,
   FileText,
+  ListOrdered,
 } from "lucide-react";
 import {
   Card,
@@ -59,36 +60,44 @@ export default async function AdminCursoDetalhePage({
   const session = await auth();
   if ((session?.user as any)?.role !== "ADMIN") redirect("/");
 
-  const [course, professors, formasPagamento, situacoes] = await Promise.all([
-    prisma.course.findUnique({
-      where: { id: params.id },
-      include: {
-        paymentMethods: {
-          where: { active: true },
-          orderBy: { method: "asc" },
-        },
-        classes: {
-          orderBy: { startDate: "desc" },
-          include: {
-            professor: { select: { name: true } },
-            _count: { select: { students: { where: { status: "ATIVA" } } } },
+  const [course, professors, formasPagamento, situacoes, modulosDoCatalogo] =
+    await Promise.all([
+      prisma.course.findUnique({
+        where: { id: params.id },
+        include: {
+          paymentMethods: {
+            where: { active: true },
+            orderBy: { method: "asc" },
+          },
+          modules: { orderBy: { position: "asc" } },
+          classes: {
+            orderBy: { startDate: "desc" },
+            include: {
+              professor: { select: { name: true } },
+              _count: { select: { students: { where: { status: "ATIVA" } } } },
+            },
+          },
+          _count: {
+            select: { classes: true, leads: true },
           },
         },
-        _count: {
-          select: { classes: true, leads: true },
-        },
-      },
-    }),
-    prisma.user.findMany({
-      where: { status: "ATIVO" },
-      select: { id: true, name: true, role: true },
-      orderBy: { name: "asc" },
-    }),
-    getFormasPagamentoAtivas(),
-    getSituacoesTurmaAtivas(),
-  ]);
+      }),
+      prisma.user.findMany({
+        where: { status: "ATIVO" },
+        select: { id: true, name: true, role: true },
+        orderBy: { name: "asc" },
+      }),
+      getFormasPagamentoAtivas(),
+      getSituacoesTurmaAtivas(),
+      prisma.courseModule.findMany({ select: { name: true } }),
+    ]);
 
   if (!course) notFound();
+
+  // Nomes de módulos já usados em algum curso — sugestão no cadastro.
+  const catalogoModulos = Array.from(
+    new Set(modulosDoCatalogo.map((m) => m.name))
+  );
 
   // Buscar todos os cursos pra usar no form de turma
   const allCourses = [
@@ -111,6 +120,7 @@ export default async function AdminCursoDetalhePage({
             </Button>
             <CourseFormDialog
               formasPagamento={formasPagamento}
+              catalogoModulos={catalogoModulos}
               course={{
                 id: course.id,
                 name: course.name,
@@ -120,6 +130,7 @@ export default async function AdminCursoDetalhePage({
                 syllabus: course.syllabus,
                 status: course.status,
                 paymentMethods: course.paymentMethods,
+                modules: course.modules,
               }}
             />
           </div>
@@ -240,6 +251,45 @@ export default async function AdminCursoDetalhePage({
             </CardContent>
           </Card>
         </div>
+
+        {/* Módulos do curso */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ListOrdered className="h-5 w-5" />
+              Módulos do curso ({course.modules.length})
+            </CardTitle>
+            <CardDescription>
+              Módulos que compõem o curso e a carga horária de cada um
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {course.modules.length === 0 ? (
+              <p className="text-sm text-slate-400 italic">
+                Nenhum módulo cadastrado. Edite o curso para adicionar.
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-24">Sequência</TableHead>
+                    <TableHead>Módulo</TableHead>
+                    <TableHead className="w-44 text-right">Carga horária</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {course.modules.map((m) => (
+                    <TableRow key={m.id}>
+                      <TableCell className="text-slate-500">{m.position}</TableCell>
+                      <TableCell className="font-medium">{m.name}</TableCell>
+                      <TableCell className="text-right">{m.hours}h</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Turmas */}
         <Card>

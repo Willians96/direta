@@ -19,6 +19,8 @@ const STATUS_CONFIG: Record<
   CONCORRENTE: { label: "Concorrente", variant: "danger" },
   FIN_SEM_RENDA: { label: "S/ renda", variant: "neutral" },
   INATIVO: { label: "Inativo", variant: "neutral" },
+  // Sprint 25 — 4º contato inativo (coluna "4CTT. INATIVO")
+  QUARTO_CONTATO_INATIVO: { label: "4º contato inativo", variant: "neutral" },
 };
 
 const PRIORITY_CONFIG: Record<

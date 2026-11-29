@@ -5,13 +5,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { LeadPriority } from "@prisma/client";
+import { LeadPriority, LeadStatus } from "@prisma/client";
 import { statusClienteValido } from "@/lib/registries-db";
 import {
   createLeadSchema,
   updateSalesStatusSchema,
   assignLeadSchema,
   updateLeadContactSchema,
+  updateLeadSchema,
   type CreateLeadInput,
 } from "@/lib/validators/lead";
 
@@ -60,8 +61,6 @@ export async function createLeadAction(raw: CreateLeadInput) {
     data: {
       fullName: data.fullName,
       phone: data.phone,
-      phone2: data.phone2 || null,
-      phone3: data.phone3 || null,
       email: data.email || null,
       cpf: data.cpf || null,
       courseId: data.courseId || null,
@@ -146,7 +145,123 @@ export async function updateSalesStatusAction(raw: {
   return { ok: true };
 }
 
-/** Atribui (ou reatribui) um lead a um vendedor. */
+/**
+ * Atualiza o cadastro do lead depois de cadastrado — botão "Editar" da tela
+ * do lead (documento "CADASTRO LEAD" e "CRIAR BOTOES DE ALTERAÇÃO", 29/11).
+ *
+ * ADMIN e CAPTAÇÃO alteram qualquer lead; VENDAS só os seus.
+ */
+export async function updateLeadAction(
+  leadId: string,
+  formData: FormData
+): Promise<{ ok: boolean; error?: string; message?: string }> {
+  try {
+    const actor = await requireActor();
+    if (actor.role === "RECEPCAO") {
+      return { ok: false, error: "Recepção não altera cadastro de lead." };
+    }
+
+    const raw = {
+      fullName: (formData.get("fullName") as string) || "",
+      phone: (formData.get("phone") as string) || "",
+      email: (formData.get("email") as string) || "",
+      cpf: (formData.get("cpf") as string) || "",
+      status: (formData.get("status") as string) || "NOVO",
+      salesStatus: (formData.get("salesStatus") as string) || "",
+      priority: (formData.get("priority") as string) || "MEDIA",
+      courseId: (formData.get("courseId") as string) || "",
+      campaignId: (formData.get("campaignId") as string) || "",
+      assignedToId: (formData.get("assignedToId") as string) || "",
+      sourceId: (formData.get("sourceId") as string) || "",
+      notes: (formData.get("notes") as string) || "",
+    };
+
+    const parsed = updateLeadSchema.safeParse(raw);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Dados inválidos.",
+      };
+    }
+    const data = parsed.data;
+
+    const lead = await prisma.lead.findUnique({
+      where: { id: leadId },
+      select: { id: true, assignedToId: true, courseId: true },
+    });
+    if (!lead) return { ok: false, error: "Lead não encontrado." };
+    if (actor.role === "VENDAS" && lead.assignedToId !== actor.id) {
+      return { ok: false, error: "Sem permissão para alterar este lead." };
+    }
+
+    // Status do cliente: um dos prontos ou uma situação personalizada ativa
+    // (validada contra o curso escolhido).
+    const statusEscolhido = data.salesStatus || "NEGOCIANDO";
+    if (!(await statusClienteValido(statusEscolhido, data.courseId || null))) {
+      return {
+        ok: false,
+        error:
+          "Status do cliente inválido. Cadastre a situação em Administração › Situações do cliente.",
+      };
+    }
+
+    // Fonte (forma de conhecimento): vínculo + nome da forma.
+    const fonte = data.sourceId
+      ? await prisma.leadSource.findUnique({
+          where: { id: data.sourceId },
+          select: { id: true, description: true },
+        })
+      : null;
+
+    // Vendedor não altera a atribuição do lead (só ADMIN/CAPTAÇÃO redistribuem).
+    const assignedToId =
+      actor.role === "VENDAS" ? lead.assignedToId : data.assignedToId || null;
+
+    await prisma.lead.update({
+      where: { id: leadId },
+      data: {
+        fullName: data.fullName,
+        phone: data.phone,
+        email: data.email || null,
+        cpf: data.cpf || null,
+        status: data.status as LeadStatus,
+        salesStatus: statusEscolhido,
+        priority: data.priority as LeadPriority,
+        courseId: data.courseId || null,
+        campaignId: data.campaignId || null,
+        assignedToId,
+        source: fonte?.description ?? null,
+        sourceId: fonte?.id ?? null,
+        notes: data.notes || null,
+      },
+    });
+
+    await prisma.enrollmentAudit.create({
+      data: {
+        leadId,
+        action: "LEAD_UPDATED",
+        actorId: actor.id,
+        targetType: "Lead",
+        targetId: leadId,
+        details: `Cadastro do lead alterado: ${data.fullName}`,
+      },
+    });
+
+    revalidatePath(`/vendas/leads/${leadId}`);
+    revalidatePath(`/captacao/leads/${leadId}`);
+    revalidatePath("/vendas/leads");
+    revalidatePath("/captacao/leads");
+    revalidatePath("/captacao");
+    revalidatePath("/vendas");
+
+    return { ok: true, message: "Lead atualizado com sucesso!" };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? "Erro ao atualizar o lead." };
+  }
+}
+
+/**
+ * Atribui (ou reatribui) um lead a um vendedor. */
 export async function assignLeadAction(raw: { assignedToId: string }) {
   const actor = await requireActor();
   if (actor.role !== "ADMIN" && actor.role !== "CAPTACAO") {
@@ -172,11 +287,9 @@ export async function assignLeadAction(raw: { assignedToId: string }) {
   return { ok: true };
 }
 
-/** Atualiza contatos (2º/3º telefone), fonte e prioridade. */
+/** Atualiza fonte e prioridade do lead. */
 export async function updateLeadContactAction(raw: {
   leadId: string;
-  phone2?: string;
-  phone3?: string;
   source?: string;
   priority?: string;
 }) {
@@ -195,8 +308,6 @@ export async function updateLeadContactAction(raw: {
   await prisma.lead.update({
     where: { id: data.leadId },
     data: {
-      phone2: data.phone2 || null,
-      phone3: data.phone3 || null,
       source: data.source || null,
       priority: data.priority as LeadPriority,
     },
@@ -218,8 +329,6 @@ export async function createLeadAndRedirect(formData: FormData) {
   const raw = {
     fullName: (formData.get("fullName") as string) || "",
     phone: (formData.get("phone") as string) || "",
-    phone2: (formData.get("phone2") as string) || "",
-    phone3: (formData.get("phone3") as string) || "",
     email: (formData.get("email") as string) || "",
     cpf: (formData.get("cpf") as string) || "",
     courseId: (formData.get("courseId") as string) || "",

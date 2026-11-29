@@ -79,6 +79,42 @@ async function upsertPaymentMethods(courseId: string, items: PaymentMethodInput[
   });
 }
 
+/**
+ * Módulos do curso (documento "CADASTRO CURSOS - PACOTE", 29/11).
+ * O formulário envia pares "moduleName"/"moduleHours" na ordem da tela.
+ */
+function parseModules(formData: FormData): { name: string; hours: number }[] {
+  const names = formData.getAll("moduleName") as string[];
+  const hours = formData.getAll("moduleHours") as string[];
+  const modulos: { name: string; hours: number }[] = [];
+  names.forEach((n, i) => {
+    const nome = (n ?? "").trim();
+    if (!nome) return;
+    const h = Number(hours[i]);
+    modulos.push({
+      name: nome,
+      hours: Number.isFinite(h) && h > 0 ? Math.round(h) : 0,
+    });
+  });
+  return modulos;
+}
+
+async function upsertModules(
+  courseId: string,
+  items: { name: string; hours: number }[]
+) {
+  await prisma.courseModule.deleteMany({ where: { courseId } });
+  if (items.length === 0) return;
+  await prisma.courseModule.createMany({
+    data: items.map((it, i) => ({
+      courseId,
+      name: it.name,
+      hours: it.hours,
+      position: i + 1,
+    })),
+  });
+}
+
 export async function createCourseAction(
   _prev: ActionState,
   formData: FormData
@@ -104,6 +140,7 @@ export async function createCourseAction(
     }
 
     const paymentMethods = await parsePaymentMethods(formData);
+    const modulos = parseModules(formData);
 
     const course = await prisma.course.create({
       data: {
@@ -118,6 +155,9 @@ export async function createCourseAction(
 
     if (paymentMethods.length > 0) {
       await upsertPaymentMethods(course.id, paymentMethods);
+    }
+    if (modulos.length > 0) {
+      await upsertModules(course.id, modulos);
     }
 
     await prisma.enrollmentAudit.create({
@@ -163,6 +203,7 @@ export async function updateCourseAction(
     }
 
     const paymentMethods = await parsePaymentMethods(formData);
+    const modulos = parseModules(formData);
 
     const course = await prisma.course.update({
       where: { id },
@@ -177,6 +218,7 @@ export async function updateCourseAction(
     });
 
     await upsertPaymentMethods(course.id, paymentMethods);
+    await upsertModules(course.id, modulos);
 
     await prisma.enrollmentAudit.create({
       data: {

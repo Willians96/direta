@@ -30,7 +30,8 @@ import { getSituacoesClienteAtivas } from "@/lib/registries-db";
 
 /**
  * Cadastro do Cliente — Sprint 14.
- * Inclui 3 telefones de contato e a "Fonte" (como o cliente conheceu a escola).
+ * Telefone de contato (o 2º e o 3º foram removidos a pedido da cliente,
+ * em 29/11) e a "Fonte" (como o cliente conheceu a escola).
  *
  * A lista de fontes vem do cadastro de Formas de Conhecimento
  * (Captação > Fontes) — somente as ativas.
@@ -132,16 +133,16 @@ export default async function NovoLeadPage({
             </CardContent>
           </Card>
 
-          {/* 3 telefones */}
+          {/* Telefone de contato */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Phone className="h-4 w-4 text-direta-orange" />
-                Telefones de contato
+                Telefone de contato
               </CardTitle>
               <CardDescription>
-                O primeiro é obrigatório; os demais são alternativos (ex: celular do
-                cônjuge, telefone do trabalho)
+                Telefone principal do cliente. O 2º e o 3º telefone foram
+                removidos a pedido da cliente — o cadastro usa apenas um número.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 md:grid-cols-3">
@@ -154,14 +155,6 @@ export default async function NovoLeadPage({
                   required
                   className="mt-1"
                 />
-              </div>
-              <div>
-                <Label htmlFor="phone2">2º telefone</Label>
-                <Input id="phone2" name="phone2" placeholder="Opcional" className="mt-1" />
-              </div>
-              <div>
-                <Label htmlFor="phone3">3º telefone</Label>
-                <Input id="phone3" name="phone3" placeholder="Opcional" className="mt-1" />
               </div>
             </CardContent>
           </Card>

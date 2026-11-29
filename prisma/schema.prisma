@@ -169,8 +169,31 @@ model Course {
   enrollments     Enrollment[]
   paymentMethods  CoursePaymentMethod[]
   clientStatuses  ClientStatusType[]
+  modules         CourseModule[]
 
   @@map("courses")
+}
+
+// ============================================
+// MÓDULOS DO CURSO
+// ============================================
+
+/// Módulos que compõem o curso (documento "CADASTRO CURSOS - PACOTE").
+/// Cada módulo tem nome, carga horária e a sequência em que aparece.
+/// O mesmo módulo pode ser usado em vários cursos.
+model CourseModule {
+  id        String   @id @default(cuid())
+  courseId  String
+  name      String
+  hours     Int      @default(0)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@map("course_modules")
 }
 
 // ============================================
@@ -354,6 +377,8 @@ enum LeadStatus {
   CONCORRENTE    // foi pra escola concorrente
   FIN_SEM_RENDA  // sem renda / sem condição financeira
   INATIVO        // lead frio, sem retorno
+  // --- Sprint 25 — coluna "4CTT. INATIVO" do Fechamento por curso ---
+  QUARTO_CONTATO_INATIVO // chegou ao 4º contato e ficou inativo
 }
 
 enum LeadPriority {
@@ -749,6 +774,7 @@ enum AuditAction {
   LEAD_CREATED
   LEAD_ASSIGNED
   LEAD_STATUS_CHANGED
+  LEAD_UPDATED
   PRE_ENROLLMENT_SUBMITTED
   PRE_ENROLLMENT_APPROVED
   PRE_ENROLLMENT_RETURNED

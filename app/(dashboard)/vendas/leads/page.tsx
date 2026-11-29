@@ -40,6 +40,7 @@ const FUNIL_STATUS_OPTIONS: { value: LeadStatus; label: string }[] = [
   { value: "CONCORRENTE", label: "Foi para concorrente" },
   { value: "FIN_SEM_RENDA", label: "Sem renda" },
   { value: "INATIVO", label: "Inativo" },
+  { value: "QUARTO_CONTATO_INATIVO", label: "4º contato inativo" },
 ];
 
 export default async function VendasLeadsPage({

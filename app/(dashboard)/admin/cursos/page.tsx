@@ -39,7 +39,7 @@ export default async function AdminCursosPage() {
     redirect("/");
   }
 
-  const [courses, formasPagamento] = await Promise.all([
+  const [courses, formasPagamento, modulosDoCatalogo] = await Promise.all([
     prisma.course.findMany({
       orderBy: { createdAt: "desc" },
       include: {
@@ -50,10 +50,17 @@ export default async function AdminCursosPage() {
           where: { active: true },
           orderBy: { method: "asc" },
         },
+        modules: { orderBy: { position: "asc" } },
       },
     }),
     getFormasPagamentoAtivas(),
+    prisma.courseModule.findMany({ select: { name: true } }),
   ]);
+
+  // Nomes de módulos já usados em algum curso — sugestão no cadastro.
+  const catalogoModulos = Array.from(
+    new Set(modulosDoCatalogo.map((m) => m.name))
+  );
 
   const totalAtivos = courses.filter((c) => c.status === "ATIVO").length;
   const totalEmBreve = courses.filter((c) => c.status === "EM_BREVE").length;
@@ -64,7 +71,12 @@ export default async function AdminCursosPage() {
         title="Cursos"
         description="Catálogo de cursos, cargas horárias e preços"
         icon={GraduationCap}
-        action={<CourseFormDialog formasPagamento={formasPagamento} />}
+        action={
+          <CourseFormDialog
+            formasPagamento={formasPagamento}
+            catalogoModulos={catalogoModulos}
+          />
+        }
       />
 
       <div className="space-y-6 p-4 md:p-6">
@@ -202,6 +214,7 @@ export default async function AdminCursosPage() {
                           </Button>
                           <CourseFormDialog
                             formasPagamento={formasPagamento}
+                            catalogoModulos={catalogoModulos}
                             course={{
                               id: c.id,
                               name: c.name,
@@ -211,6 +224,7 @@ export default async function AdminCursosPage() {
                               syllabus: c.syllabus,
                               status: c.status,
                               paymentMethods: c.paymentMethods,
+                              modules: c.modules,
                             }}
                           />
                         </div>

@@ -48,6 +48,7 @@ const STATUS_OPTIONS: { value: LeadStatus; label: string }[] = [
   { value: "CONCORRENTE", label: "Concorrente" },
   { value: "FIN_SEM_RENDA", label: "S/ renda" },
   { value: "INATIVO", label: "Inativo" },
+  { value: "QUARTO_CONTATO_INATIVO", label: "4º contato inativo" },
 ];
 
 const PRIORITY_OPTIONS: { value: LeadPriority; label: string }[] = [

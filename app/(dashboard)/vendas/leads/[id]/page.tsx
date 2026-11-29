@@ -34,6 +34,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { RegisterFollowupDialog } from "@/components/shared/followups/register-followup-dialog";
 import { FollowupHistoryTable } from "@/components/shared/followups/followup-history-table";
 import { ChatDialog } from "@/components/shared/messages/chat-dialog";
+import { EditLeadDialog } from "@/components/shared/leads/edit-lead-dialog";
 import { formatDateTime, formatPhone, formatDate } from "@/lib/utils";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -86,11 +87,32 @@ export default async function LeadDetailPage({
     redirect("/vendas/leads");
   }
 
-  const [followups, messages, situacoesCliente] = await Promise.all([
-    getLeadFollowupHistory(lead.id),
-    getLeadMessages(lead.id),
-    getSituacoesClienteAtivas(),
-  ]);
+  const [followups, messages, situacoesCliente, courses, campaigns, vendedores, fontes] =
+    await Promise.all([
+      getLeadFollowupHistory(lead.id),
+      getLeadMessages(lead.id),
+      getSituacoesClienteAtivas(),
+      prisma.course.findMany({
+        where: { status: "ATIVO" },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      }),
+      prisma.campaign.findMany({
+        where: { status: "ATIVA" },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      }),
+      prisma.user.findMany({
+        where: { role: "VENDAS", status: "ATIVO" },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      }),
+      prisma.leadSource.findMany({
+        where: { active: true },
+        select: { id: true, description: true },
+        orderBy: { description: "asc" },
+      }),
+    ]);
 
   // Situações restritas a um curso só valem para os leads desse curso.
   const situacoesDoLead = situacoesCliente.filter(
@@ -295,6 +317,28 @@ export default async function LeadDetailPage({
               <CardTitle className="text-base">Ações rápidas</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
+              <EditLeadDialog
+                lead={{
+                  id: lead.id,
+                  fullName: lead.fullName,
+                  phone: lead.phone,
+                  email: lead.email,
+                  cpf: lead.cpf,
+                  status: lead.status,
+                  salesStatus: lead.salesStatus,
+                  priority: lead.priority,
+                  courseId: lead.courseId,
+                  campaignId: lead.campaignId,
+                  assignedToId: lead.assignedToId,
+                  sourceId: lead.sourceId,
+                  notes: lead.notes,
+                }}
+                courses={courses}
+                campaigns={campaigns}
+                vendedores={vendedores}
+                fontes={fontes}
+                situacoesCliente={situacoesCliente}
+              />
               <ChatDialog
                 leadId={lead.id}
                 leadName={lead.fullName}

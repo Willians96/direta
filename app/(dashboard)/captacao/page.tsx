@@ -524,13 +524,19 @@ export default async function CaptacaoDashboardPage({
         QUARTO_CONTATO: leadsDoCurso.filter(
           (l) => l.status === "QUARTO_CONTATO"
         ).length,
+        // "4CTT. INATIVO": chegou ao 4º contato e ficou inativo
+        QUARTO_CONTATO_INATIVO: leadsDoCurso.filter(
+          (l) => l.status === "QUARTO_CONTATO_INATIVO"
+        ).length,
         ADM_RESOLVER: porStatus("ADM_RESOLVER"),
         BLOQUEIOU: porStatus("BLOQUEIOU"),
+        CIDADE_110KM: porStatus("CIDADE_110KM"),
+        OUTRA_UNIDADE: porStatus("OUTRA_UNIDADE"),
+        DUPLICADO: porStatus("DUPLICADO"),
         FECHOU_CONCORRENTE: porStatus("FECHOU_CONCORRENTE"),
         FIN_SEM_RENDA: porStatus("FIN_SEM_RENDA"),
         NEGOCIANDO: porStatus("NEGOCIANDO"),
         OPORTUNIDADE_VENDAS: porStatus("OPORTUNIDADE_VENDAS"),
-        DUPLICADO: porStatus("DUPLICADO"),
         INATIVO: leadsDoCurso.filter((l) => l.status === "INATIVO").length,
       },
       // Situações personalizadas do cliente: uma coluna cada.
@@ -1484,7 +1490,7 @@ export default async function CaptacaoDashboardPage({
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] text-sm">
+              <table className="w-full min-w-[1080px] text-sm">
                 <thead>
                   <tr className="border-b bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
                     <th className="px-3 py-3">Curso</th>
@@ -1492,8 +1498,20 @@ export default async function CaptacaoDashboardPage({
                     <th className="px-3 py-3 text-center">Matr.</th>
                     <th className="px-3 py-3 text-center">% Fech.</th>
                     <th className="px-3 py-3 text-center">4º CTT</th>
+                    <th className="px-3 py-3 text-center" title="4º contato inativo">
+                      4CTT. Inat.
+                    </th>
                     <th className="px-3 py-3 text-center">ADM</th>
                     <th className="px-3 py-3 text-center">Bloq.</th>
+                    <th className="px-3 py-3 text-center" title="Cidade 110 km">
+                      110KM
+                    </th>
+                    <th className="px-3 py-3 text-center" title="Cliente de outra unidade">
+                      Unid.
+                    </th>
+                    <th className="px-3 py-3 text-center" title="Duplicado">
+                      Dupli.
+                    </th>
                     <th className="px-3 py-3 text-center">Concor.</th>
                     <th className="px-3 py-3 text-center">S/Renda</th>
                     <th className="px-3 py-3 text-center">Neg.</th>
@@ -1514,7 +1532,7 @@ export default async function CaptacaoDashboardPage({
                   {fechamentoCurso.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={12 + situacoesCliente.length}
+                        colSpan={15 + situacoesCliente.length}
                         className="px-3 py-6 text-center text-sm text-slate-500"
                       >
                         Nenhum curso cadastrado
@@ -1534,8 +1552,18 @@ export default async function CaptacaoDashboardPage({
                           {pct(linha.matr, linha.total)}
                         </td>
                         <td className="px-3 py-2.5 text-center">{linha.status.QUARTO_CONTATO}</td>
+                        <td className="px-3 py-2.5 text-center">
+                          {linha.status.QUARTO_CONTATO_INATIVO}
+                        </td>
                         <td className="px-3 py-2.5 text-center">{linha.status.ADM_RESOLVER}</td>
                         <td className="px-3 py-2.5 text-center">{linha.status.BLOQUEIOU}</td>
+                        <td className="px-3 py-2.5 text-center">
+                          {linha.status.CIDADE_110KM}
+                        </td>
+                        <td className="px-3 py-2.5 text-center">
+                          {linha.status.OUTRA_UNIDADE}
+                        </td>
+                        <td className="px-3 py-2.5 text-center">{linha.status.DUPLICADO}</td>
                         <td className="px-3 py-2.5 text-center">
                           {linha.status.FECHOU_CONCORRENTE}
                         </td>
