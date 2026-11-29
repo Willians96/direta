@@ -5,6 +5,7 @@ import {
   rotuloPagamento,
   rotuloSituacaoTurma,
 } from "@/lib/registries";
+import { ehStatusClientePadrao, rotuloStatusCliente } from "@/lib/client-statuses";
 
 /**
  * Opções dos cadastros para alimentar os selects das telas.
@@ -43,4 +44,71 @@ export async function getFormasPagamento(): Promise<RegistryOption[]> {
   });
   const ordenadas = ordenarFormasPagamento(formas.map((f) => f.description));
   return ordenadas.map((value) => ({ value, label: rotuloPagamento(value) }));
+}
+
+// ============================================
+// SITUAÇÕES DO CLIENTE (personalizadas)
+// ============================================
+
+export type ClientStatusOption = {
+  value: string;
+  label: string;
+  /** Curso em que a situação vale (null = vale para todos). */
+  courseId: string | null;
+  courseName: string | null;
+};
+
+/** Situações personalizadas ativas do cliente (Administração › Situações do cliente). */
+export async function getSituacoesClienteAtivas(): Promise<ClientStatusOption[]> {
+  const situacoes = await prisma.clientStatusType.findMany({
+    where: { active: true },
+    select: { description: true, courseId: true, course: { select: { name: true } } },
+    orderBy: { description: "asc" },
+  });
+
+  return situacoes.map((s) => ({
+    value: s.description,
+    label: rotuloStatusCliente(s.description),
+    courseId: s.courseId,
+    courseName: s.course?.name ?? null,
+  }));
+}
+
+/** Todas as situações personalizadas (ativas e inativas). */
+export async function getSituacoesClienteTodas(): Promise<ClientStatusOption[]> {
+  const situacoes = await prisma.clientStatusType.findMany({
+    select: { description: true, courseId: true, course: { select: { name: true } } },
+    orderBy: [{ active: "desc" }, { description: "asc" }],
+  });
+
+  return situacoes.map((s) => ({
+    value: s.description,
+    label: rotuloStatusCliente(s.description),
+    courseId: s.courseId,
+    courseName: s.course?.name ?? null,
+  }));
+}
+
+/**
+ * O status do cliente escolhido é válido?
+ *  - um dos status prontos do sistema; ou
+ *  - uma situação personalizada ATIVA (e, se ela é de um curso específico,
+ *    o lead precisa ser desse curso).
+ */
+export async function statusClienteValido(
+  valor: string,
+  courseId?: string | null
+): Promise<boolean> {
+  if (ehStatusClientePadrao(valor)) return true;
+
+  const situacao = await prisma.clientStatusType.findUnique({
+    where: { description: valor },
+    select: { active: true, courseId: true },
+  });
+  if (!situacao || !situacao.active) return false;
+
+  // Situação de um curso específico: só vale para leads desse curso.
+  if (situacao.courseId && situacao.courseId !== (courseId ?? null)) return false;
+
+  return true;
 }

@@ -59,9 +59,9 @@ const STATUS_CLIENTE = [
 ];
 
 // Mantido para conferência: os status usados no ciclo determinístico abaixo
-// precisam existir no enum SalesStatus do banco.
+// precisam existir como status do cliente.
 if (!STATUS_CLIENTE.includes("VISITA")) {
-  throw new Error("Enum SalesStatus sem o valor VISITA — rode a migration antes.");
+  throw new Error("Status do cliente sem o valor VISITA — rode a migration antes.");
 }
 
 /**

@@ -168,6 +168,7 @@ model Course {
   aiLeads         Lead[]         @relation("LeadAiCourse")
   enrollments     Enrollment[]
   paymentMethods  CoursePaymentMethod[]
+  clientStatuses  ClientStatusType[]
 
   @@map("courses")
 }
@@ -367,20 +368,26 @@ enum LeadPriority {
 // Campo SEPARADO do status de fluxo (LeadStatus). O vendedor classifica
 // cada cliente com estes status; onde antes aparecia "DEVOLVIDA" na listagem,
 // passa a aparecer o status do cliente que o vendedor preencheu.
+//
+// Os status PRONTOS (NEGOCIANDO, MATRICULADO, ...) continuam fixos no código.
+// Os status PERSONALIZADOS são cadastrados em `client_status_types` — é o
+// "Cadastro de Situações Personalizadas" que a cliente pediu: toda situação
+// criada ali passa a ser escolhida pelo vendedor e a virar uma coluna no
+// "Fechamento por curso" do painel de Captação.
 
-enum SalesStatus {
-  NEGOCIANDO
-  MATRICULADO
-  RETORNAR
-  BLOQUEIOU
-  FECHOU_CONCORRENTE
-  FIN_SEM_RENDA
-  CIDADE_110KM
-  OUTRA_UNIDADE
-  ADM_RESOLVER
-  DUPLICADO
-  OPORTUNIDADE_VENDAS
-  VISITA
+model ClientStatusType {
+  id          String   @id @default(cuid())
+  description String   @unique
+  active      Boolean  @default(true)
+  /// "Utilizada em": curso em que a situação vale (null = vale para todos).
+  courseId    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([courseId])
+  @@map("client_status_types")
 }
 
 model Lead {
@@ -394,7 +401,7 @@ model Lead {
   source       String?       // como o cliente conheceu a escola ("fonte") — nome da Fonte
   sourceId     String?       // vínculo com o cadastro de Formas de Conhecimento
   status       LeadStatus   @default(NOVO)
-  salesStatus  SalesStatus  @default(NEGOCIANDO) // classificação do vendedor
+  salesStatus  String       @default("NEGOCIANDO") @db.Text // classificação do vendedor
   priority     LeadPriority @default(MEDIA)
   courseId     String?
   campaignId   String?
@@ -411,7 +418,7 @@ model Lead {
   aiTags       String[]     @default([]) // tags detectadas (boleto, visita, presencial...)
   aiScore      Int?         // interesse estimado, 0-100
   aiIntent     String?      // intenção: duvida, matricula, pagamento, agendamento...
-  aiStatus     SalesStatus? // "status do cliente" sugerido pela análise
+  aiStatus     String?      @db.Text // "status do cliente" sugerido pela análise
   aiCourseId   String?      // curso sugerido pela análise (ainda não aplicado)
   aiModel      String?      // "llm" (análise por IA) ou "regras" (sem IA)
   aiRaw        String?      @db.Text // resposta bruta da IA (auditoria)
@@ -522,7 +529,7 @@ model Followup {
   userId        String          // vendedor que registrou
   type          FollowupType
   outcome       FollowupOutcome
-  salesStatus   SalesStatus?    // status que o vendedor colocou na venda
+  salesStatus   String?         @db.Text // status que o vendedor colocou na venda
   notes         String?         @db.Text
   nextAction    DateTime?       // data agendada para próximo contato
   nextActionDone Boolean        @default(false)

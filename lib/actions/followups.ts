@@ -4,7 +4,8 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { FollowupType, FollowupOutcome, LeadStatus, SalesStatus } from "@prisma/client";
+import { FollowupType, FollowupOutcome, LeadStatus } from "@prisma/client";
+import { statusClienteValido } from "@/lib/registries-db";
 
 /**
  * Sprint 10 — Follow-ups, Clientes parados e Alertas.
@@ -31,7 +32,9 @@ const registerSchema = z.object({
   // O resultado do contato não é mais escolhido no formulário: o registro
   // grava "Atendeu" e o vendedor classifica o cliente em "Status do cliente".
   outcome: z.nativeEnum(FollowupOutcome).optional().default("ATENDEU"),
-  salesStatus: z.nativeEnum(SalesStatus).optional(), // status do cliente
+  // Status do cliente: um dos prontos ou uma situação personalizada
+  // (cadastrada em Administração › Situações do cliente).
+  salesStatus: z.string().max(60).optional(),
   notes: z.string().max(2000).optional(),
   nextAction: z.string().optional(), // ISO datetime — vazio = sem próximo
   occurredAt: z.string().optional(), // ISO datetime — default now
@@ -59,9 +62,21 @@ export async function registerFollowupAction(raw: RegisterFollowupInput) {
 
   const lead = await prisma.lead.findUnique({
     where: { id: parsed.leadId },
-    select: { id: true, assignedToId: true, status: true },
+    select: { id: true, assignedToId: true, status: true, courseId: true },
   });
   if (!lead) throw new Error("Lead não encontrado");
+
+  // A classificação escolhida precisa existir (status pronto ou situação
+  // personalizada ativa — e, se a situação for de um curso, o lead tem que
+  // ser desse curso).
+  if (parsed.salesStatus) {
+    const valido = await statusClienteValido(parsed.salesStatus, lead.courseId);
+    if (!valido) {
+      throw new Error(
+        "Status do cliente inválido. Cadastre a situação em Administração › Situações do cliente."
+      );
+    }
+  }
 
   // RBAC: vendedor só registra follow-up nos próprios leads
   if (actor.role === "VENDAS" && lead.assignedToId !== actor.id) {
@@ -173,7 +188,7 @@ export type StaleLead = {
   id: string;
   fullName: string;
   status: LeadStatus;
-  salesStatus: SalesStatus;
+  salesStatus: string;
   courseName: string | null;
   assignedTo: { id: string; name: string } | null;
   lastContactAt: Date;

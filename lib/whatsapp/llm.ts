@@ -14,7 +14,7 @@
  * com as regras.
  */
 
-import { SalesStatus } from "@prisma/client";
+
 import { configuracaoIA } from "@/lib/integrations";
 import type { CursoParaAnalise } from "./rules";
 
@@ -24,7 +24,7 @@ export type AnaliseIA = {
   courseId: string | null;
   courseName: string | null;
   intent: string;
-  status: SalesStatus | null;
+  status: string | null;
   score: number;
   tags: string[];
   perguntaPrincipal: string | null;
@@ -39,7 +39,7 @@ const BASE_PADRAO = "https://agent.minimax.io/mavis/api/v1/llm/v1";
 const MODELO_PADRAO = "MiniMax-M3.1-Flash";
 const TIMEOUT_PADRAO = 12_000;
 
-const STATUS_VALIDOS: SalesStatus[] = [
+const STATUS_VALIDOS: string[] = [
   "NEGOCIANDO",
   "MATRICULADO",
   "RETORNAR",
@@ -191,8 +191,8 @@ export async function analisarComIA(opts: {
     if (!dados) return { ok: false, erro: "resposta da IA não continha JSON" };
 
     const scoreNum = Number(dados.score);
-    const status = STATUS_VALIDOS.includes(dados.status as SalesStatus)
-      ? (dados.status as SalesStatus)
+    const status = STATUS_VALIDOS.includes(dados.status as string)
+      ? (dados.status as string)
       : null;
 
     return {

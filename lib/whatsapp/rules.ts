@@ -6,7 +6,7 @@
  * configurada (ou falha).
  */
 
-import { SalesStatus } from "@prisma/client";
+
 import { extrairNomeDoTexto, semAcento } from "./normalize";
 
 export type CursoParaAnalise = {
@@ -22,7 +22,7 @@ export type AnalisePorRegras = {
   intent: string;
   score: number;
   tags: string[];
-  status: SalesStatus | null;
+  status: string | null;
   resumo: string;
 };
 
@@ -158,7 +158,7 @@ export function analisarPorRegras(
   if (tags.includes("certificado")) score += 5;
   score = Math.max(0, Math.min(100, score));
 
-  const status: SalesStatus | null =
+  const status: string | null =
     tags.includes("visita") || intencao.intent === "agendamento" ? "VISITA" : "NEGOCIANDO";
 
   const nome = extrairNomeDoTexto(texto);

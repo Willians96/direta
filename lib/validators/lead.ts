@@ -20,22 +20,7 @@ export const createLeadSchema = z.object({
   source: z.string().max(80).optional().or(z.literal("")),
   sourceId: z.string().cuid().optional().or(z.literal("")),
   priority: z.enum(["ALTA", "MEDIA", "BAIXA"]).default("MEDIA"),
-  salesStatus: z
-    .enum([
-      "NEGOCIANDO",
-      "MATRICULADO",
-      "RETORNAR",
-      "BLOQUEIOU",
-      "FECHOU_CONCORRENTE",
-      "FIN_SEM_RENDA",
-      "CIDADE_110KM",
-      "OUTRA_UNIDADE",
-      "ADM_RESOLVER",
-      "DUPLICADO",
-      "OPORTUNIDADE_VENDAS",
-      "VISITA",
-    ])
-    .default("NEGOCIANDO"),
+  salesStatus: z.string().max(60).optional().or(z.literal("")),
   notes: z.string().max(2000).optional().or(z.literal("")),
 });
 
@@ -66,20 +51,8 @@ export const assignLeadSchema = z.object({
 
 export const updateSalesStatusSchema = z.object({
   leadId: z.string().cuid(),
-  salesStatus: z.enum([
-    "NEGOCIANDO",
-    "MATRICULADO",
-    "RETORNAR",
-    "BLOQUEIOU",
-    "FECHOU_CONCORRENTE",
-    "FIN_SEM_RENDA",
-    "CIDADE_110KM",
-    "OUTRA_UNIDADE",
-    "ADM_RESOLVER",
-    "DUPLICADO",
-    "OPORTUNIDADE_VENDAS",
-    "VISITA",
-  ]),
+  // Status pronto ou situação personalizada — validado no servidor.
+  salesStatus: z.string().min(1, "Escolha o status do cliente").max(60),
 });
 
 export const updateLeadContactSchema = z.object({

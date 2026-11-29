@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Phone, MessageSquare, Mail, Calendar, User, MapPin, MoreHorizontal } from "lucide-react";
-import { FollowupType, SalesStatus } from "@prisma/client";
+import { FollowupType } from "@prisma/client";
 import { SALES_STATUS_OPTIONS } from "@/components/shared/sales-status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,7 +27,7 @@ const schema = z.object({
   // O select traz "" quando o vendedor deixa "Não alterar". Sem aceitar a
   // string vazia a validação do formulário falhava e o follow-up não era
   // gravado (nada acontecia ao clicar em "Registrar").
-  salesStatus: z.union([z.nativeEnum(SalesStatus), z.literal("")]).optional(),
+  salesStatus: z.string().max(60).optional().or(z.literal("")),
   notes: z.string().max(2000).optional(),
   occurredAt: z.string().optional(),
   nextAction: z.string().optional(),
@@ -49,11 +49,14 @@ export function RegisterFollowupDialog({
   leadName,
   triggerLabel = "Registrar Follow-up",
   triggerVariant = "default",
+  situacoesCliente = [],
 }: {
   leadId: string;
   leadName?: string;
   triggerLabel?: string;
   triggerVariant?: "default" | "outline" | "ghost";
+  /** Situações personalizadas do cliente (Administração › Situações do cliente). */
+  situacoesCliente?: { value: string; label: string }[];
 }) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -148,6 +151,11 @@ export function RegisterFollowupDialog({
             >
               <option value="">Não alterar</option>
               {SALES_STATUS_OPTIONS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+              {situacoesCliente.map((s) => (
                 <option key={s.value} value={s.value}>
                   {s.label}
                 </option>

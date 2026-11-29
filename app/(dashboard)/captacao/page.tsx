@@ -31,7 +31,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { formatCurrency } from "@/lib/utils";
-import type { SalesStatus } from "@prisma/client";
+import { getSituacoesClienteAtivas } from "@/lib/registries-db";
 
 /**
  * PAINEL DE CAPTAÇÃO — tela pedida pela cliente (PDF "4-dashboard CAPTAÇÃO"
@@ -54,7 +54,7 @@ import type { SalesStatus } from "@prisma/client";
  */
 
 /** Linhas da matriz de status — mesma ordem da tela da cliente. */
-const LINHAS_STATUS: { status: SalesStatus; label: string }[] = [
+const LINHAS_STATUS: { status: string; label: string }[] = [
   { status: "NEGOCIANDO", label: "NEGOCIANDO" },
   { status: "MATRICULADO", label: "MATRICULADO" },
   { status: "RETORNAR", label: "RETORNAR" },
@@ -77,7 +77,7 @@ const FONTES_PRIO = [
 ];
 
 /** Status que encerram o ciclo — o lead não é considerado "parado". */
-const STATUS_ENCERRADOS: SalesStatus[] = [
+const STATUS_ENCERRADOS: string[] = [
   "MATRICULADO",
   "BLOQUEIOU",
   "FECHOU_CONCORRENTE",
@@ -147,6 +147,7 @@ export default async function CaptacaoDashboardPage({
     campanhas,
     cursos,
     leadsDoMesPorFonte,
+    situacoesCliente,
   ] = await Promise.all([
     // Vendedores (equipe de vendas)
     prisma.user.findMany({
@@ -249,6 +250,8 @@ export default async function CaptacaoDashboardPage({
       where: { createdAt: { gte: inicioMes, lte: fimMes } },
       _count: { _all: true },
     }),
+    // Situações personalizadas do cliente — viram coluna no Fechamento por curso
+    getSituacoesClienteAtivas(),
   ]);
 
   const idsVendedores = vendedores.map((v) => v.id);
@@ -295,7 +298,7 @@ export default async function CaptacaoDashboardPage({
     }
   }
 
-  const contagemStatus = (vendedor: string, status: SalesStatus) =>
+  const contagemStatus = (vendedor: string, status: string) =>
     statusPorVendedor.get(`${vendedor}|${status}`) ?? 0;
 
   // Colunas da matriz: vendedores + uma coluna para os leads sem vendedor
@@ -511,7 +514,7 @@ export default async function CaptacaoDashboardPage({
         m.createdAt >= inicioMes &&
         m.createdAt <= fimMes
     ).length;
-    const porStatus = (status: SalesStatus) =>
+    const porStatus = (status: string) =>
       leadsDoCurso.filter((l) => l.salesStatus === status).length;
     return {
       curso,
@@ -530,6 +533,16 @@ export default async function CaptacaoDashboardPage({
         DUPLICADO: porStatus("DUPLICADO"),
         INATIVO: leadsDoCurso.filter((l) => l.status === "INATIVO").length,
       },
+      // Situações personalizadas do cliente: uma coluna cada.
+      // Situação de um curso específico só conta no curso dela (nos demais: "—").
+      personalizadas: situacoesCliente.map((s) => ({
+        valor: s.value,
+        rotulo: s.label,
+        total:
+          s.courseId && s.courseId !== curso.id
+            ? null
+            : leadsDoCurso.filter((l) => l.salesStatus === s.value).length,
+      })),
     };
   });
 
@@ -1464,6 +1477,9 @@ export default async function CaptacaoDashboardPage({
             </CardTitle>
             <CardDescription>
               {rotuloMes} — leads do mês por curso e situação do cliente
+              {situacoesCliente.length > 0 && (
+                <> · as colunas em cinza são as situações personalizadas cadastradas</>
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">
@@ -1483,12 +1499,24 @@ export default async function CaptacaoDashboardPage({
                     <th className="px-3 py-3 text-center">Neg.</th>
                     <th className="px-3 py-3 text-center">Oport.</th>
                     <th className="px-3 py-3 text-center">Inat.</th>
+                    {situacoesCliente.map((s) => (
+                      <th
+                        key={s.value}
+                        className="max-w-[160px] truncate px-3 py-3 text-center"
+                        title={s.label}
+                      >
+                        {s.label}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {fechamentoCurso.length === 0 ? (
                     <tr>
-                      <td colSpan={12} className="px-3 py-6 text-center text-sm text-slate-500">
+                      <td
+                        colSpan={12 + situacoesCliente.length}
+                        className="px-3 py-6 text-center text-sm text-slate-500"
+                      >
                         Nenhum curso cadastrado
                       </td>
                     </tr>
@@ -1517,6 +1545,15 @@ export default async function CaptacaoDashboardPage({
                           {linha.status.OPORTUNIDADE_VENDAS}
                         </td>
                         <td className="px-3 py-2.5 text-center">{linha.status.INATIVO}</td>
+                        {linha.personalizadas.map((p) => (
+                          <td key={p.valor} className="px-3 py-2.5 text-center">
+                            {p.total === null ? (
+                              <span className="text-slate-300">—</span>
+                            ) : (
+                              p.total
+                            )}
+                          </td>
+                        ))}
                       </tr>
                     ))
                   )}

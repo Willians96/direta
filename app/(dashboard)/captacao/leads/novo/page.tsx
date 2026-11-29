@@ -26,6 +26,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { createLeadAndRedirect } from "@/lib/actions/leads";
 import { SALES_STATUS_OPTIONS } from "@/components/shared/sales-status-badge";
+import { getSituacoesClienteAtivas } from "@/lib/registries-db";
 
 /**
  * Cadastro do Cliente — Sprint 14.
@@ -35,13 +36,19 @@ import { SALES_STATUS_OPTIONS } from "@/components/shared/sales-status-badge";
  * (Captação > Fontes) — somente as ativas.
  */
 
-export default async function NovoLeadPage() {
+export default async function NovoLeadPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ erro?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
   const role = (session.user as any).role as string;
   if (role === "RECEPCAO") redirect("/recepcao");
 
-  const [courses, campaigns, vendedores, fontes] = await Promise.all([
+  const { erro } = await searchParams;
+
+  const [courses, campaigns, vendedores, fontes, situacoesCliente] = await Promise.all([
     prisma.course.findMany({
       where: { status: "ATIVO" },
       select: { id: true, name: true },
@@ -62,6 +69,7 @@ export default async function NovoLeadPage() {
       select: { id: true, description: true },
       orderBy: { description: "asc" },
     }),
+    getSituacoesClienteAtivas(),
   ]);
 
   return (
@@ -81,6 +89,11 @@ export default async function NovoLeadPage() {
       />
 
       <div className="p-4 md:p-6">
+        {erro && (
+          <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {erro}
+          </div>
+        )}
         <form action={createLeadAndRedirect} className="max-w-4xl space-y-4">
           {/* Dados principais */}
           <Card>
@@ -197,7 +210,18 @@ export default async function NovoLeadPage() {
                       {s.label}
                     </option>
                   ))}
+                  {situacoesCliente.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                      {s.courseName ? ` (${s.courseName})` : ""}
+                    </option>
+                  ))}
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500">
+                  Situações personalizadas cadastradas em Administração &gt; Situações do
+                  cliente. As restritas a um curso só podem ser usadas em leads desse
+                  curso.
+                </p>
               </div>
 
               <div>

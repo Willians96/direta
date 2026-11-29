@@ -45,6 +45,7 @@ const NAV_ITEMS: NavItem[] = [
   { title: "Turmas", href: "/admin/turmas", icon: ClipboardList, roles: ["ADMIN"] },
   { title: "Formas de pagamento", href: "/admin/formas-pagamento", icon: CreditCard, roles: ["ADMIN"] },
   { title: "Situações de turma", href: "/admin/situacoes-turma", icon: ClipboardList, roles: ["ADMIN"] },
+  { title: "Situações do cliente", href: "/admin/situacoes-cliente", icon: ClipboardList, roles: ["ADMIN"] },
   { title: "Metas", href: "/admin/metas", icon: TrendingUp, roles: ["ADMIN"] },
   { title: "Relatórios", href: "/admin/relatorios", icon: BarChart3, roles: ["ADMIN"] },
   { title: "Alertas", href: "/admin/alertas", icon: AlertTriangle, roles: ["ADMIN", "CAPTACAO"] },

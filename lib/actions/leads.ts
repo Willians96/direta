@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { LeadPriority, SalesStatus } from "@prisma/client";
+import { LeadPriority } from "@prisma/client";
+import { statusClienteValido } from "@/lib/registries-db";
 import {
   createLeadSchema,
   updateSalesStatusSchema,
@@ -37,6 +38,14 @@ export async function createLeadAction(raw: CreateLeadInput) {
 
   const data = createLeadSchema.parse(raw);
 
+  // Status do cliente: um dos prontos ou uma situação personalizada ativa.
+  const statusEscolhido = data.salesStatus || "NEGOCIANDO";
+  if (!(await statusClienteValido(statusEscolhido, data.courseId || null))) {
+    throw new Error(
+      "Status do cliente inválido. Cadastre a situação em Administração › Situações do cliente."
+    );
+  }
+
   // Fonte (forma de conhecimento): quando vem do cadastro de Fontes, o
   // registro guarda o vínculo (sourceId) e o nome da forma (source).
   const fonte = data.sourceId
@@ -61,7 +70,7 @@ export async function createLeadAction(raw: CreateLeadInput) {
       source: fonteDescricao,
       sourceId: fonte?.id ?? null,
       priority: data.priority as LeadPriority,
-      salesStatus: data.salesStatus as SalesStatus,
+      salesStatus: statusEscolhido,
       notes: data.notes || null,
       createdById: actor.id,
     },
@@ -96,16 +105,23 @@ export async function updateSalesStatusAction(raw: {
 
   const lead = await prisma.lead.findUnique({
     where: { id: data.leadId },
-    select: { id: true, assignedToId: true, fullName: true },
+    select: { id: true, assignedToId: true, fullName: true, courseId: true },
   });
   if (!lead) throw new Error("Lead não encontrado");
   if (actor.role === "VENDAS" && lead.assignedToId !== actor.id) {
     throw new Error("Sem permissão para alterar este lead");
   }
 
+  // Status pronto ou situação personalizada ativa (validada no servidor).
+  if (!(await statusClienteValido(data.salesStatus, lead.courseId))) {
+    throw new Error(
+      "Status do cliente inválido. Cadastre a situação em Administração › Situações do cliente."
+    );
+  }
+
   await prisma.lead.update({
     where: { id: data.leadId },
-    data: { salesStatus: data.salesStatus as SalesStatus },
+    data: { salesStatus: data.salesStatus },
   });
 
   await prisma.enrollmentAudit.create({
@@ -215,6 +231,16 @@ export async function createLeadAndRedirect(formData: FormData) {
     salesStatus: (formData.get("salesStatus") as string) || "NEGOCIANDO",
     notes: (formData.get("notes") as string) || "",
   };
-  const result = await createLeadAction(raw as CreateLeadInput);
-  redirect(`/vendas/leads/${result.id}`);
+
+  try {
+    const result = await createLeadAction(raw as CreateLeadInput);
+    redirect(`/vendas/leads/${result.id}`);
+  } catch (e: any) {
+    // Erro de validação (ex.: situação restrita a outro curso) volta ao
+    // formulário com a mensagem, em vez de derrubar a tela.
+    if (typeof e?.digest === "string" && e.digest.startsWith("NEXT_REDIRECT")) {
+      throw e;
+    }
+    redirect(`/captacao/leads/novo?erro=${encodeURIComponent(e?.message ?? "Erro ao cadastrar o lead")}`);
+  }
 }

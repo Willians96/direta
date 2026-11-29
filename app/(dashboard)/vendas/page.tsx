@@ -31,6 +31,7 @@ import { AlertsCard } from "@/components/shared/followups/alerts-card";
 import { RegisterFollowupDialog } from "@/components/shared/followups/register-followup-dialog";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { getSituacoesClienteAtivas } from "@/lib/registries-db";
 import {
   formatCurrency,
   formatDate,
@@ -106,7 +107,7 @@ export default async function VendasDashboardPage() {
     prisma.lead.findMany({
       where: { assignedToId: userId },
       include: {
-        course: { select: { name: true } },
+        course: { select: { id: true, name: true } },
         followups: {
           orderBy: { occurredAt: "desc" },
           take: 1,
@@ -161,10 +162,11 @@ export default async function VendasDashboardPage() {
     quantidade: funilGroups.find((g) => g.status === s.status)?._count._all ?? 0,
   }));
 
-  const [staleMine, upcomingMine, todayMetrics] = await Promise.all([
+  const [staleMine, upcomingMine, todayMetrics, situacoesCliente] = await Promise.all([
     getStaleLeads(3, "mine"),
     getUpcomingFollowups(7, "mine"),
     getTodayFollowupMetrics("mine"),
+    getSituacoesClienteAtivas(),
   ]);
 
   // === Calcular dias parado por lead (pra tabela) ===
@@ -589,6 +591,9 @@ export default async function VendasDashboardPage() {
                                 leadName={lead.fullName}
                                 triggerLabel=""
                                 triggerVariant="ghost"
+                                situacoesCliente={situacoesCliente.filter(
+                                  (s) => !s.courseId || s.courseId === lead.course?.id
+                                )}
                               />
                               <Button variant="ghost" size="sm" asChild>
                                 <Link href={`/vendas/leads/${lead.id}`}>

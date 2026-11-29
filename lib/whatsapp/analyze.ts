@@ -7,7 +7,7 @@
  * devolvido normalmente e o lead nunca se perde.
  */
 
-import { SalesStatus } from "@prisma/client";
+
 import { analisarPorRegras, type CursoParaAnalise } from "./rules";
 import { analisarComIA, iaConfigurada } from "./llm";
 
@@ -19,7 +19,7 @@ export type AnaliseFinal = {
   intent: string;
   score: number;
   tags: string[];
-  status: SalesStatus | null;
+  status: string | null;
   model: "llm" | "regras";
   perguntaPrincipal: string | null;
   atencao: string[];

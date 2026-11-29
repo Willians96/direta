@@ -19,22 +19,9 @@ import { PriorityBadge, StatusBadge } from "@/components/shared/status-badge";
 import { formatPhone, formatDate } from "@/lib/utils";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { SalesStatus, LeadStatus, LeadPriority } from "@prisma/client";
-
-const SALES_STATUS_OPTIONS = [
-  "NEGOCIANDO",
-  "MATRICULADO",
-  "RETORNAR",
-  "BLOQUEIOU",
-  "FECHOU_CONCORRENTE",
-  "FIN_SEM_RENDA",
-  "CIDADE_110KM",
-  "OUTRA_UNIDADE",
-  "ADM_RESOLVER",
-  "DUPLICADO",
-  "OPORTUNIDADE_VENDAS",
-  "VISITA",
-] as SalesStatus[];
+import { LeadStatus, LeadPriority } from "@prisma/client";
+import { SALES_STATUS_OPTIONS } from "@/components/shared/sales-status-badge";
+import { getSituacoesClienteAtivas } from "@/lib/registries-db";
 
 // Status do funil (etapa do processo). Pedido da cliente: o painel do
 // vendedor tem que permitir filtrar por esta dimensão, além do status do
@@ -67,7 +54,7 @@ export default async function VendasLeadsPage({
 
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
-  const salesStatusFilter = params.salesStatus as SalesStatus | undefined;
+  const salesStatusFilter = params.salesStatus as string | undefined;
   const priorityFilter = params.priority as LeadPriority | undefined;
   const statusFilter = FUNIL_STATUS_OPTIONS.some((o) => o.value === params.status)
     ? (params.status as LeadStatus)
@@ -88,8 +75,9 @@ export default async function VendasLeadsPage({
   if (priorityFilter) where.priority = priorityFilter;
   if (statusFilter) where.status = statusFilter;
 
-  const [leads, totalPorStatus, totalInativos, totalAlta] = await Promise.all([
-    prisma.lead.findMany({
+  const [leads, totalPorStatus, totalInativos, totalAlta, situacoesCliente] =
+    await Promise.all([
+      prisma.lead.findMany({
       where,
       include: {
         course: { select: { id: true, name: true } },
@@ -122,9 +110,10 @@ export default async function VendasLeadsPage({
         priority: "ALTA",
       },
     }),
+    getSituacoesClienteAtivas(),
   ]);
 
-  const statusCount = (s: SalesStatus) =>
+  const statusCount = (s: string) =>
     totalPorStatus.find((g) => g.salesStatus === s)?._count._all ?? 0;
 
   const hasFilters = !!(q || salesStatusFilter || priorityFilter || statusFilter);
@@ -232,8 +221,13 @@ export default async function VendasLeadsPage({
               >
                 <option value="">Todos os Status do cliente</option>
                 {SALES_STATUS_OPTIONS.map((s) => (
-                  <option key={s} value={s}>
-                    {s.replace(/_/g, " ")}
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+                {situacoesCliente.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
                   </option>
                 ))}
               </select>

@@ -18,10 +18,11 @@ import {
   SalesStatusBadge,
   SALES_STATUS_OPTIONS,
 } from "@/components/shared/sales-status-badge";
+import { getSituacoesClienteAtivas } from "@/lib/registries-db";
 import { formatPhone, formatDate, formatDateTime } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { LeadStatus, LeadPriority, SalesStatus } from "@prisma/client";
+import { LeadStatus, LeadPriority } from "@prisma/client";
 
 /**
  * Sprint 21 — Tela de Captação de Leads conforme pedido da cliente.
@@ -117,7 +118,7 @@ export default async function LeadsPage({
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
   const statusFilter = params.status as LeadStatus | undefined;
-  const salesStatusFilter = params.salesStatus as SalesStatus | undefined;
+  const salesStatusFilter = params.salesStatus as string | undefined;
   const priorityFilter = params.priority as LeadPriority | undefined;
   const courseFilter = params.courseId ?? "";
   const semFollowup = params.semFollowup === "1";
@@ -167,7 +168,7 @@ export default async function LeadsPage({
   if (courseFilter) where.courseId = courseFilter;
   if (semFollowup) where.followups = { none: {} };
 
-  const [leads, courses, vendedores] = await Promise.all([
+  const [leads, courses, vendedores, situacoesCliente] = await Promise.all([
     prisma.lead.findMany({
       where,
       include: {
@@ -188,6 +189,7 @@ export default async function LeadsPage({
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
+    getSituacoesClienteAtivas(),
   ]);
 
   const totalTabela = await prisma.lead.count({ where });
@@ -328,6 +330,11 @@ export default async function LeadsPage({
               >
                 <option value="">Status do cliente: todos</option>
                 {SALES_STATUS_OPTIONS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+                {situacoesCliente.map((s) => (
                   <option key={s.value} value={s.value}>
                     {s.label}
                   </option>

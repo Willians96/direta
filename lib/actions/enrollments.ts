@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { SalesStatus } from "@prisma/client";
+
 
 /**
  * Sprint 14 — "Realizar Matrícula".
@@ -105,7 +105,7 @@ export async function createEnrollmentAction(raw: EnrollmentInput) {
   await prisma.lead.update({
     where: { id: data.leadId },
     data: {
-      salesStatus: SalesStatus.MATRICULADO,
+      salesStatus: "MATRICULADO",
       status: "APROVADA",
       assignedToId: lead.assignedToId ?? actor.id,
     },

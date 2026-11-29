@@ -39,6 +39,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getLeadFollowupHistory } from "@/lib/actions/followups";
 import { getLeadMessages } from "@/lib/actions/messages";
+import { getSituacoesClienteAtivas } from "@/lib/registries-db";
 
 export default async function LeadDetailPage({
   params,
@@ -85,10 +86,16 @@ export default async function LeadDetailPage({
     redirect("/vendas/leads");
   }
 
-  const [followups, messages] = await Promise.all([
+  const [followups, messages, situacoesCliente] = await Promise.all([
     getLeadFollowupHistory(lead.id),
     getLeadMessages(lead.id),
+    getSituacoesClienteAtivas(),
   ]);
+
+  // Situações restritas a um curso só valem para os leads desse curso.
+  const situacoesDoLead = situacoesCliente.filter(
+    (s) => !s.courseId || s.courseId === lead.courseId
+  );
 
   const docsByType = new Set(lead.documents.map((d) => d.type));
   // Documentos padrão definidos pela cliente
@@ -114,7 +121,11 @@ export default async function LeadDetailPage({
                 Voltar
               </Link>
             </Button>
-            <RegisterFollowupDialog leadId={lead.id} leadName={lead.fullName} />
+            <RegisterFollowupDialog
+              leadId={lead.id}
+              leadName={lead.fullName}
+              situacoesCliente={situacoesDoLead}
+            />
           </div>
         }
       />
@@ -313,6 +324,7 @@ export default async function LeadDetailPage({
                 leadName={lead.fullName}
                 triggerLabel="Registrar Follow-up"
                 triggerVariant="outline"
+                situacoesCliente={situacoesDoLead}
               />
               {lead.enrollment ? (
                 <div className="flex w-full items-center justify-start rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700">

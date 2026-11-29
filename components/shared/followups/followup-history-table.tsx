@@ -1,5 +1,5 @@
 import { Clock, CheckCircle2 } from "lucide-react";
-import { FollowupType, FollowupOutcome, SalesStatus } from "@prisma/client";
+import { FollowupType, FollowupOutcome } from "@prisma/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SalesStatusBadge } from "@/components/shared/sales-status-badge";
 
@@ -34,7 +34,7 @@ export type FollowupRow = {
   id: string;
   type: FollowupType;
   outcome: FollowupOutcome;
-  salesStatus: SalesStatus | null;
+  salesStatus: string | null;
   notes: string | null;
   nextAction: Date | null;
   nextActionDone: boolean;
