@@ -29,7 +29,7 @@ const p = new PrismaClient();
   const base = new Date("2026-10-29T12:00:00-03:00");
   const exemplos = [
     {
-      type: "LIGACAO",
+      type: "Ligação",
       outcome: "ATENDEU",
       salesStatus: "NEGOCIANDO",
       notes:
@@ -40,7 +40,7 @@ const p = new PrismaClient();
       occurredAt: base,
     },
     {
-      type: "WHATSAPP",
+      type: "WhatsApp",
       outcome: "REAGENDOU",
       salesStatus: "RETORNAR",
       notes:
@@ -50,7 +50,7 @@ const p = new PrismaClient();
       occurredAt: new Date(base.getTime() - 86400000),
     },
     {
-      type: "WHATSAPP",
+      type: "WhatsApp",
       outcome: "ATENDEU",
       salesStatus: "OPORTUNIDADE_VENDAS",
       notes:

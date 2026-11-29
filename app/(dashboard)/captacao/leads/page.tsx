@@ -22,7 +22,8 @@ import { getSituacoesClienteAtivas } from "@/lib/registries-db";
 import { formatPhone, formatDate, formatDateTime } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { LeadStatus, LeadPriority } from "@prisma/client";
+import { LeadStatus } from "@prisma/client";
+import { getPrioridadesAtivas } from "@/lib/registries-db";
 
 /**
  * Sprint 21 — Tela de Captação de Leads conforme pedido da cliente.
@@ -49,12 +50,6 @@ const STATUS_OPTIONS: { value: LeadStatus; label: string }[] = [
   { value: "FIN_SEM_RENDA", label: "S/ renda" },
   { value: "INATIVO", label: "Inativo" },
   { value: "QUARTO_CONTATO_INATIVO", label: "4º contato inativo" },
-];
-
-const PRIORITY_OPTIONS: { value: LeadPriority; label: string }[] = [
-  { value: "ALTA", label: "Alta" },
-  { value: "MEDIA", label: "Média" },
-  { value: "BAIXA", label: "Baixa" },
 ];
 
 const LIMITE_LISTA = 100;
@@ -120,7 +115,7 @@ export default async function LeadsPage({
   const q = params.q?.trim() ?? "";
   const statusFilter = params.status as LeadStatus | undefined;
   const salesStatusFilter = params.salesStatus as string | undefined;
-  const priorityFilter = params.priority as LeadPriority | undefined;
+  const priorityFilter = params.priority || undefined;
   const courseFilter = params.courseId ?? "";
   const semFollowup = params.semFollowup === "1";
 
@@ -169,7 +164,8 @@ export default async function LeadsPage({
   if (courseFilter) where.courseId = courseFilter;
   if (semFollowup) where.followups = { none: {} };
 
-  const [leads, courses, vendedores, situacoesCliente] = await Promise.all([
+  const [leads, courses, vendedores, situacoesCliente, prioridades] =
+    await Promise.all([
     prisma.lead.findMany({
       where,
       include: {
@@ -191,6 +187,7 @@ export default async function LeadsPage({
       orderBy: { name: "asc" },
     }),
     getSituacoesClienteAtivas(),
+    getPrioridadesAtivas(),
   ]);
 
   const totalTabela = await prisma.lead.count({ where });
@@ -356,7 +353,7 @@ export default async function LeadsPage({
                 className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm sm:w-auto"
               >
                 <option value="">Todas as prioridades</option>
-                {PRIORITY_OPTIONS.map((p) => (
+                {prioridades.map((p) => (
                   <option key={p.value} value={p.value}>
                     {p.label}
                   </option>

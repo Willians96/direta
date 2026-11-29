@@ -47,6 +47,68 @@ export async function getFormasPagamento(): Promise<RegistryOption[]> {
 }
 
 // ============================================
+// PRIORIDADES DO LEAD
+// ============================================
+
+/** Prioridades ativas (Administração › Prioridades). */
+export async function getPrioridadesAtivas(): Promise<RegistryOption[]> {
+  const prioridades = await prisma.leadPriorityType.findMany({
+    where: { active: true },
+    select: { description: true },
+    orderBy: [{ position: "asc" }, { description: "asc" }],
+  });
+  return prioridades.map((p) => ({ value: p.description, label: p.description }));
+}
+
+/** Todas as prioridades (ativas e inativas). */
+export async function getPrioridadesTodas(): Promise<RegistryOption[]> {
+  const prioridades = await prisma.leadPriorityType.findMany({
+    select: { description: true },
+    orderBy: [{ position: "asc" }, { description: "asc" }],
+  });
+  return prioridades.map((p) => ({ value: p.description, label: p.description }));
+}
+
+// ============================================
+// TIPOS DE CONTATO (follow-up)
+// ============================================
+
+/** Tipos de contato ativos (Administração › Tipos de contato). */
+export async function getTiposContatoAtivas(): Promise<RegistryOption[]> {
+  const tipos = await prisma.contactType.findMany({
+    where: { active: true },
+    select: { description: true },
+    orderBy: [{ position: "asc" }, { description: "asc" }],
+  });
+  return tipos.map((t) => ({ value: t.description, label: t.description }));
+}
+
+/** Todos os tipos de contato (ativos e inativos). */
+export async function getTiposContatoTodos(): Promise<RegistryOption[]> {
+  const tipos = await prisma.contactType.findMany({
+    select: { description: true },
+    orderBy: [{ position: "asc" }, { description: "asc" }],
+  });
+  return tipos.map((t) => ({ value: t.description, label: t.description }));
+}
+
+/**
+ * Prioridade do lead conforme o score da análise do WhatsApp.
+ * Usa o cadastro de prioridades (1ª = maior, 2ª = média, 3ª = menor),
+ * com as três padrão como reserva.
+ */
+export async function prioridadePorScore(score: number): Promise<string> {
+  const prioridades = await getPrioridadesAtivas();
+  const padroes = ["Alta", "Média", "Baixa"];
+  const alta = prioridades[0]?.value ?? padroes[0];
+  const media = prioridades[1]?.value ?? padroes[1];
+  const baixa = prioridades[2]?.value ?? padroes[2];
+  if (score >= 70) return alta;
+  if (score >= 40) return media;
+  return baixa;
+}
+
+// ============================================
 // SITUAÇÕES DO CLIENTE (personalizadas)
 // ============================================
 

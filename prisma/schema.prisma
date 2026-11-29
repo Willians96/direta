@@ -381,10 +381,15 @@ enum LeadStatus {
   QUARTO_CONTATO_INATIVO // chegou ao 4º contato e ficou inativo
 }
 
-enum LeadPriority {
-  ALTA
-  MEDIA
-  BAIXA
+model LeadPriorityType {
+  id          String   @id @default(cuid())
+  description String   @unique
+  active      Boolean  @default(true)
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("lead_priority_types")
 }
 
 // ============================================
@@ -427,7 +432,7 @@ model Lead {
   sourceId     String?       // vínculo com o cadastro de Formas de Conhecimento
   status       LeadStatus   @default(NOVO)
   salesStatus  String       @default("NEGOCIANDO") @db.Text // classificação do vendedor
-  priority     LeadPriority @default(MEDIA)
+  priority     String       @default("Média") @db.Text // prioridade (cadastro de Prioridades)
   courseId     String?
   campaignId   String?
   assignedToId String?
@@ -530,15 +535,6 @@ model LeadMessage {
 // Permite métricas: "acionados por dia", "leads parados há X dias",
 // "próximos contatos da semana".
 
-enum FollowupType {
-  LIGACAO
-  WHATSAPP
-  EMAIL
-  REUNIAO
-  VISITA
-  OUTRO
-}
-
 enum FollowupOutcome {
   ATENDEU
   NAO_ATENDEU
@@ -548,11 +544,23 @@ enum FollowupOutcome {
   SEM_RESPOSTA
 }
 
+/// Tipos de contato do follow-up (cadastro da cliente).
+model ContactType {
+  id          String   @id @default(cuid())
+  description String   @unique
+  active      Boolean  @default(true)
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("contact_types")
+}
+
 model Followup {
   id            String          @id @default(cuid())
   leadId        String
   userId        String          // vendedor que registrou
-  type          FollowupType
+  type          String            @db.Text // tipo de contato (cadastro de Tipos de contato)
   outcome       FollowupOutcome
   salesStatus   String?         @db.Text // status que o vendedor colocou na venda
   notes         String?         @db.Text

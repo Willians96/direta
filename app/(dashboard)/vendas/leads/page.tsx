@@ -19,9 +19,9 @@ import { PriorityBadge, StatusBadge } from "@/components/shared/status-badge";
 import { formatPhone, formatDate } from "@/lib/utils";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { LeadStatus, LeadPriority } from "@prisma/client";
+import { LeadStatus } from "@prisma/client";
 import { SALES_STATUS_OPTIONS } from "@/components/shared/sales-status-badge";
-import { getSituacoesClienteAtivas } from "@/lib/registries-db";
+import { getSituacoesClienteAtivas, getPrioridadesAtivas } from "@/lib/registries-db";
 
 // Status do funil (etapa do processo). Pedido da cliente: o painel do
 // vendedor tem que permitir filtrar por esta dimensão, além do status do
@@ -56,7 +56,7 @@ export default async function VendasLeadsPage({
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
   const salesStatusFilter = params.salesStatus as string | undefined;
-  const priorityFilter = params.priority as LeadPriority | undefined;
+  const priorityFilter = params.priority || undefined;
   const statusFilter = FUNIL_STATUS_OPTIONS.some((o) => o.value === params.status)
     ? (params.status as LeadStatus)
     : undefined;
@@ -76,6 +76,10 @@ export default async function VendasLeadsPage({
   if (priorityFilter) where.priority = priorityFilter;
   if (statusFilter) where.status = statusFilter;
 
+  const prioridades = await getPrioridadesAtivas();
+  // A prioridade mais urgente é a 1ª do cadastro (o card "Alta" usa essa).
+  const prioridadeAlta = prioridades[0]?.value ?? "Alta";
+
   const [leads, totalPorStatus, totalInativos, totalAlta, situacoesCliente] =
     await Promise.all([
       prisma.lead.findMany({
@@ -88,7 +92,7 @@ export default async function VendasLeadsPage({
           select: { occurredAt: true },
         },
       },
-      orderBy: [{ priority: "asc" }, { updatedAt: "desc" }],
+      orderBy: { updatedAt: "desc" },
       take: 200,
     }),
     prisma.lead.groupBy({
@@ -108,7 +112,7 @@ export default async function VendasLeadsPage({
     prisma.lead.count({
       where: {
         ...(role === "VENDAS" ? { assignedToId: userId } : {}),
-        priority: "ALTA",
+        priority: prioridadeAlta,
       },
     }),
     getSituacoesClienteAtivas(),
@@ -116,6 +120,15 @@ export default async function VendasLeadsPage({
 
   const statusCount = (s: string) =>
     totalPorStatus.find((g) => g.salesStatus === s)?._count._all ?? 0;
+
+  // Ordena pela ordem do cadastro de prioridades (a 1ª é a mais urgente).
+  const ordemPrioridade = new Map(prioridades.map((p, i) => [p.value, i]));
+  const leadsOrdenados = [...leads].sort((a, b) => {
+    const pa = ordemPrioridade.get(a.priority) ?? 99;
+    const pb = ordemPrioridade.get(b.priority) ?? 99;
+    if (pa !== pb) return pa - pb;
+    return b.updatedAt.getTime() - a.updatedAt.getTime();
+  });
 
   const hasFilters = !!(q || salesStatusFilter || priorityFilter || statusFilter);
 
@@ -185,7 +198,7 @@ export default async function VendasLeadsPage({
             <div className="text-xl font-bold text-slate-500">{totalInativos}</div>
           </Link>
           <Link
-            href="/vendas/leads?priority=ALTA"
+            href={`/vendas/leads?priority=${encodeURIComponent(prioridadeAlta)}`}
             className="rounded-md border bg-white p-3 text-center transition-colors hover:border-red-400"
           >
             <div className="text-xs uppercase text-slate-500">🔥 Alta</div>
@@ -238,9 +251,11 @@ export default async function VendasLeadsPage({
                 className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm sm:w-auto"
               >
                 <option value="">Todas as prioridades</option>
-                <option value="ALTA">Alta</option>
-                <option value="MEDIA">Média</option>
-                <option value="BAIXA">Baixa</option>
+                {prioridades.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
               </select>
               <Button type="submit" size="sm">
                 <Filter className="mr-2 h-4 w-4" />
@@ -290,7 +305,7 @@ export default async function VendasLeadsPage({
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {leads.map((lead) => (
+                    {leadsOrdenados.map((lead) => (
                       <tr key={lead.id} className="hover:bg-slate-50">
                         <td className="px-3 py-3 md:px-6">
                           <div className="flex items-center gap-3">

@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
-import type { LeadStatus, LeadPriority } from "@prisma/client";
+import type { LeadStatus } from "@prisma/client";
+import { rotuloPrioridade, variantePrioridade } from "@/lib/registries";
 
 const STATUS_CONFIG: Record<
   LeadStatus,
@@ -23,21 +24,16 @@ const STATUS_CONFIG: Record<
   QUARTO_CONTATO_INATIVO: { label: "4º contato inativo", variant: "neutral" },
 };
 
-const PRIORITY_CONFIG: Record<
-  LeadPriority,
-  { label: string; variant: "default" | "success" | "warning" | "danger" | "info" | "secondary" | "neutral" }
-> = {
-  ALTA: { label: "Alta", variant: "danger" },
-  MEDIA: { label: "Média", variant: "warning" },
-  BAIXA: { label: "Baixa", variant: "neutral" },
-};
-
 export function StatusBadge({ status }: { status: LeadStatus }) {
   const config = STATUS_CONFIG[status];
   return <Badge variant={config.variant}>{config.label}</Badge>;
 }
 
-export function PriorityBadge({ priority }: { priority: LeadPriority }) {
-  const config = PRIORITY_CONFIG[priority];
-  return <Badge variant={config.variant}>{config.label}</Badge>;
+/** Prioridade do lead — o valor gravado é o texto do cadastro de Prioridades. */
+export function PriorityBadge({ priority }: { priority: string }) {
+  return (
+    <Badge variant={variantePrioridade(priority)}>
+      {rotuloPrioridade(priority)}
+    </Badge>
+  );
 }

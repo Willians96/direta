@@ -26,7 +26,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { createLeadAndRedirect } from "@/lib/actions/leads";
 import { SALES_STATUS_OPTIONS } from "@/components/shared/sales-status-badge";
-import { getSituacoesClienteAtivas } from "@/lib/registries-db";
+import { getSituacoesClienteAtivas, getPrioridadesAtivas } from "@/lib/registries-db";
 
 /**
  * Cadastro do Cliente — Sprint 14.
@@ -49,7 +49,8 @@ export default async function NovoLeadPage({
 
   const { erro } = await searchParams;
 
-  const [courses, campaigns, vendedores, fontes, situacoesCliente] = await Promise.all([
+  const [courses, campaigns, vendedores, fontes, situacoesCliente, prioridades] =
+    await Promise.all([
     prisma.course.findMany({
       where: { status: "ATIVO" },
       select: { id: true, name: true },
@@ -71,6 +72,7 @@ export default async function NovoLeadPage({
       orderBy: { description: "asc" },
     }),
     getSituacoesClienteAtivas(),
+    getPrioridadesAtivas(),
   ]);
 
   return (
@@ -222,13 +224,18 @@ export default async function NovoLeadPage({
                 <select
                   id="priority"
                   name="priority"
-                  defaultValue="MEDIA"
+                  defaultValue={prioridades[0]?.value ?? "Média"}
                   className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                 >
-                  <option value="ALTA">Alta</option>
-                  <option value="MEDIA">Média</option>
-                  <option value="BAIXA">Baixa</option>
+                  {prioridades.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500">
+                  Prioridades cadastradas em Administração &gt; Prioridades.
+                </p>
               </div>
 
               <div>

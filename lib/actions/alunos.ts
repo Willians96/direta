@@ -101,7 +101,7 @@ export async function createStudentAction(raw: AlunoInput) {
       source: "Avulso",
       status: "APROVADA",
       salesStatus: "MATRICULADO",
-      priority: "MEDIA",
+      priority: "Média",
       courseId: data.courseId,
       assignedToId: actor.id,
       createdById: actor.id,

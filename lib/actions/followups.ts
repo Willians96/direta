@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { FollowupType, FollowupOutcome, LeadStatus } from "@prisma/client";
+import { FollowupOutcome, LeadStatus } from "@prisma/client";
 import { statusClienteValido } from "@/lib/registries-db";
 
 /**
@@ -28,7 +28,7 @@ const ACTIVE_STATUSES: LeadStatus[] = [
 
 const registerSchema = z.object({
   leadId: z.string().min(1),
-  type: z.nativeEnum(FollowupType),
+  type: z.string().min(1, "Escolha o canal de contato").max(60),
   // O resultado do contato não é mais escolhido no formulário: o registro
   // grava "Atendeu" e o vendedor classifica o cliente em "Status do cliente".
   outcome: z.nativeEnum(FollowupOutcome).optional().default("ATENDEU"),
@@ -81,6 +81,18 @@ export async function registerFollowupAction(raw: RegisterFollowupInput) {
   // RBAC: vendedor só registra follow-up nos próprios leads
   if (actor.role === "VENDAS" && lead.assignedToId !== actor.id) {
     throw new Error("Sem permissão para registrar follow-up neste lead");
+  }
+
+  // O canal de contato precisa existir e estar ativo no cadastro
+  // (Administração › Tipos de contato).
+  const tipoCadastrado = await prisma.contactType.findFirst({
+    where: { description: parsed.type, active: true },
+    select: { id: true },
+  });
+  if (!tipoCadastrado) {
+    throw new Error(
+      "Canal de contato inválido. Cadastre em Administração › Tipos de contato."
+    );
   }
 
   const followup = await prisma.followup.create({

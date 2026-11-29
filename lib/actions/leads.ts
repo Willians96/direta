@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { LeadPriority, LeadStatus } from "@prisma/client";
+import { LeadStatus } from "@prisma/client";
 import { statusClienteValido } from "@/lib/registries-db";
 import {
   createLeadSchema,
@@ -68,7 +68,7 @@ export async function createLeadAction(raw: CreateLeadInput) {
       assignedToId: data.assignedToId || null,
       source: fonteDescricao,
       sourceId: fonte?.id ?? null,
-      priority: data.priority as LeadPriority,
+      priority: data.priority || "Média",
       salesStatus: statusEscolhido,
       notes: data.notes || null,
       createdById: actor.id,
@@ -168,7 +168,7 @@ export async function updateLeadAction(
       cpf: (formData.get("cpf") as string) || "",
       status: (formData.get("status") as string) || "NOVO",
       salesStatus: (formData.get("salesStatus") as string) || "",
-      priority: (formData.get("priority") as string) || "MEDIA",
+      priority: (formData.get("priority") as string) || "Média",
       courseId: (formData.get("courseId") as string) || "",
       campaignId: (formData.get("campaignId") as string) || "",
       assignedToId: (formData.get("assignedToId") as string) || "",
@@ -261,7 +261,7 @@ export async function updateLeadAction(
         cpf: data.cpf || null,
         status: data.status as LeadStatus,
         salesStatus: statusEscolhido,
-        priority: data.priority as LeadPriority,
+        priority: data.priority || "Média",
         courseId: data.courseId || null,
         campaignId: data.campaignId || null,
         assignedToId,
@@ -344,7 +344,7 @@ export async function updateLeadContactAction(raw: {
     where: { id: data.leadId },
     data: {
       source: data.source || null,
-      priority: data.priority as LeadPriority,
+      priority: data.priority || "Média",
     },
   });
 
@@ -371,7 +371,7 @@ export async function createLeadAndRedirect(formData: FormData) {
     assignedToId: (formData.get("assignedToId") as string) || "",
     sourceId: (formData.get("sourceId") as string) || "",
     source: (formData.get("source") as string) || "",
-    priority: (formData.get("priority") as string) || "MEDIA",
+    priority: (formData.get("priority") as string) || "Média",
     salesStatus: (formData.get("salesStatus") as string) || "NEGOCIANDO",
     notes: (formData.get("notes") as string) || "",
   };

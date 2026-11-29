@@ -1,15 +1,20 @@
 import { Phone, MessageSquare, Mail, Calendar, MapPin, MoreHorizontal, Clock, CheckCircle2 } from "lucide-react";
-import { FollowupType, FollowupOutcome } from "@prisma/client";
+import { FollowupOutcome } from "@prisma/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateTime } from "@/lib/utils";
+import { rotuloTipoContato } from "@/lib/registries";
 
-const TYPE_ICONS: Record<FollowupType, React.ComponentType<{ className?: string }>> = {
-  LIGACAO: Phone,
-  WHATSAPP: MessageSquare,
-  EMAIL: Mail,
-  REUNIAO: Calendar,
-  VISITA: MapPin,
-  OUTRO: MoreHorizontal,
+/** Ícones dos canais conhecidos (o cadastro pode ter outros). */
+const TYPE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  "ligação": Phone,
+  ligacao: Phone,
+  whatsapp: MessageSquare,
+  "e-mail": Mail,
+  email: Mail,
+  "reunião": Calendar,
+  reuniao: Calendar,
+  visita: MapPin,
+  outro: MoreHorizontal,
 };
 
 const OUTCOME_LABELS: Record<FollowupOutcome, { label: string; color: string }> = {
@@ -23,7 +28,7 @@ const OUTCOME_LABELS: Record<FollowupOutcome, { label: string; color: string }> 
 
 export type FollowupItem = {
   id: string;
-  type: FollowupType;
+  type: string;
   outcome: FollowupOutcome;
   notes: string | null;
   nextAction: Date | null;
@@ -57,7 +62,7 @@ export function FollowupTimeline({ items }: { items: FollowupItem[] }) {
       <CardContent>
         <div className="relative space-y-4 border-l-2 border-slate-200 pl-6">
           {items.map((it) => {
-            const Icon = TYPE_ICONS[it.type] ?? Phone;
+            const Icon = TYPE_ICONS[rotuloTipoContato(it.type).toLowerCase().trim()] ?? Phone;
             const outcome = OUTCOME_LABELS[it.outcome];
             const isOverdue =
               it.nextAction &&
@@ -72,7 +77,7 @@ export function FollowupTimeline({ items }: { items: FollowupItem[] }) {
 
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-medium text-slate-900">
-                    {it.type.replace("_", " ").toLowerCase()}
+                    {rotuloTipoContato(it.type)}
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${outcome.color}`}>

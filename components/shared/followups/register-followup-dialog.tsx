@@ -5,7 +5,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Phone, MessageSquare, Mail, Calendar, User, MapPin, MoreHorizontal } from "lucide-react";
-import { FollowupType } from "@prisma/client";
 import { SALES_STATUS_OPTIONS } from "@/components/shared/sales-status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +22,7 @@ import {
 import { registerFollowupAction } from "@/lib/actions/followups";
 
 const schema = z.object({
-  type: z.nativeEnum(FollowupType),
+  type: z.string().min(1, "Escolha o canal de contato").max(60),
   // O select traz "" quando o vendedor deixa "Não alterar". Sem aceitar a
   // string vazia a validação do formulário falhava e o follow-up não era
   // gravado (nada acontecia ao clicar em "Registrar").
@@ -35,13 +34,27 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>;
 
-const TYPE_OPTIONS: { value: FollowupType; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { value: "LIGACAO", label: "Ligação", icon: Phone },
-  { value: "WHATSAPP", label: "WhatsApp", icon: MessageSquare },
-  { value: "EMAIL", label: "E-mail", icon: Mail },
-  { value: "REUNIAO", label: "Reunião", icon: Calendar },
-  { value: "VISITA", label: "Visita", icon: MapPin },
-  { value: "OUTRO", label: "Outro", icon: MoreHorizontal },
+/** Ícones dos canais de contato conhecidos (o cadastro pode ter outros). */
+const ICONES_TIPO: Record<string, React.ComponentType<{ className?: string }>> = {
+  "ligação": Phone,
+  ligacao: Phone,
+  whatsapp: MessageSquare,
+  "e-mail": Mail,
+  email: Mail,
+  "reunião": Calendar,
+  reuniao: Calendar,
+  visita: MapPin,
+  outro: MoreHorizontal,
+};
+
+/** Canais padrão — usados quando a tela não recebeu o cadastro. */
+const TIPOS_PADRAO = [
+  { value: "Ligação", label: "Ligação" },
+  { value: "WhatsApp", label: "WhatsApp" },
+  { value: "E-mail", label: "E-mail" },
+  { value: "Reunião", label: "Reunião" },
+  { value: "Visita", label: "Visita" },
+  { value: "Outro", label: "Outro" },
 ];
 
 export function RegisterFollowupDialog({
@@ -50,6 +63,7 @@ export function RegisterFollowupDialog({
   triggerLabel = "Registrar Follow-up",
   triggerVariant = "default",
   situacoesCliente = [],
+  tiposContato = [],
 }: {
   leadId: string;
   leadName?: string;
@@ -57,10 +71,14 @@ export function RegisterFollowupDialog({
   triggerVariant?: "default" | "outline" | "ghost";
   /** Situações personalizadas do cliente (Administração › Situações do cliente). */
   situacoesCliente?: { value: string; label: string }[];
+  /** Tipos de contato ativos (Administração › Tipos de contato). */
+  tiposContato?: { value: string; label: string }[];
 }) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+
+  const canais = tiposContato.length > 0 ? tiposContato : TIPOS_PADRAO;
 
   const now = new Date();
   const nowIso = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
@@ -70,7 +88,7 @@ export function RegisterFollowupDialog({
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
-      type: "LIGACAO",
+      type: canais[0]?.value ?? "Ligação",
       salesStatus: undefined,
       notes: "",
       occurredAt: nowIso,
@@ -119,8 +137,9 @@ export function RegisterFollowupDialog({
           <div>
             <Label>Canal de contato</Label>
             <div className="mt-2 grid grid-cols-3 gap-2">
-              {TYPE_OPTIONS.map((opt) => {
-                const Icon = opt.icon;
+              {canais.map((opt) => {
+                const Icon =
+                  ICONES_TIPO[opt.label.toLowerCase().trim()] ?? MoreHorizontal;
                 const selected = form.watch("type") === opt.value;
                 return (
                   <button

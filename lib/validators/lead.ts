@@ -20,7 +20,8 @@ export const createLeadSchema = z.object({
   // "fonte_whatsapp", ...) — não são cuids. Exigir cuid aqui quebrava o
   // cadastro do cliente com "Invalid input" quando uma Fonte era escolhida.
   sourceId: z.string().max(80).optional().or(z.literal("")),
-  priority: z.enum(["ALTA", "MEDIA", "BAIXA"]).default("MEDIA"),
+  // Prioridade: texto do cadastro (Administração › Prioridades).
+  priority: z.string().max(40).optional().or(z.literal("")),
   salesStatus: z.string().max(60).optional().or(z.literal("")),
   notes: z.string().max(2000).optional().or(z.literal("")),
 });
@@ -83,7 +84,7 @@ export const updateLeadSchema = z.object({
   cpf: z.string().max(20).optional().or(z.literal("")),
   status: z.enum(LEAD_STATUS_VALUES),
   salesStatus: z.string().max(60).optional().or(z.literal("")),
-  priority: z.enum(["ALTA", "MEDIA", "BAIXA"]),
+  priority: z.string().max(40).optional().or(z.literal("")),
   courseId: z.string().cuid().optional().or(z.literal("")),
   campaignId: z.string().cuid().optional().or(z.literal("")),
   assignedToId: z.string().cuid().optional().or(z.literal("")),
@@ -107,5 +108,5 @@ export const updateSalesStatusSchema = z.object({
 export const updateLeadContactSchema = z.object({
   leadId: z.string().cuid(),
   source: z.string().max(80).optional().or(z.literal("")),
-  priority: z.enum(["ALTA", "MEDIA", "BAIXA"]),
+  priority: z.string().max(40).optional().or(z.literal("")),
 });

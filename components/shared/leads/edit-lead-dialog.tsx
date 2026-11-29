@@ -61,6 +61,8 @@ type Props = {
     courseId: string | null;
     courseName: string | null;
   }[];
+  /** Prioridades ativas (Administração › Prioridades). */
+  prioridades?: { value: string; label: string }[];
   triggerLabel?: string;
 };
 
@@ -71,6 +73,7 @@ export function EditLeadDialog({
   vendedores,
   fontes,
   situacoesCliente = [],
+  prioridades = [],
   triggerLabel = "Editar lead",
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -92,7 +95,7 @@ export function EditLeadDialog({
       cpf: lead.cpf ?? "",
       status: (lead.status as UpdateLeadInput["status"]) ?? "NOVO",
       salesStatus: lead.salesStatus ?? "",
-      priority: (lead.priority as UpdateLeadInput["priority"]) ?? "MEDIA",
+      priority: (lead.priority as UpdateLeadInput["priority"]) ?? "Média",
       courseId: lead.courseId ?? "",
       campaignId: lead.campaignId ?? "",
       assignedToId: lead.assignedToId ?? "",
@@ -268,9 +271,14 @@ export function EditLeadDialog({
                 {...register("priority")}
                 className={selectClass}
               >
-                <option value="ALTA">Alta</option>
-                <option value="MEDIA">Média</option>
-                <option value="BAIXA">Baixa</option>
+                {(prioridades.length > 0
+                  ? prioridades
+                  : [{ value: lead.priority, label: lead.priority }]
+                ).map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
               </select>
             </div>
 

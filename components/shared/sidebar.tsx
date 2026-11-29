@@ -25,6 +25,8 @@ import {
   Plug,
   Waypoints,
   CreditCard,
+  Flag,
+  PhoneCall,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/shared/logo";
@@ -46,6 +48,8 @@ const NAV_ITEMS: NavItem[] = [
   { title: "Formas de pagamento", href: "/admin/formas-pagamento", icon: CreditCard, roles: ["ADMIN"] },
   { title: "Situações de turma", href: "/admin/situacoes-turma", icon: ClipboardList, roles: ["ADMIN"] },
   { title: "Situações do cliente", href: "/admin/situacoes-cliente", icon: ClipboardList, roles: ["ADMIN"] },
+  { title: "Prioridades", href: "/admin/prioridades", icon: Flag, roles: ["ADMIN"] },
+  { title: "Tipos de contato", href: "/admin/tipos-contato", icon: PhoneCall, roles: ["ADMIN"] },
   { title: "Metas", href: "/admin/metas", icon: TrendingUp, roles: ["ADMIN"] },
   { title: "Relatórios", href: "/admin/relatorios", icon: BarChart3, roles: ["ADMIN"] },
   { title: "Alertas", href: "/admin/alertas", icon: AlertTriangle, roles: ["ADMIN", "CAPTACAO"] },

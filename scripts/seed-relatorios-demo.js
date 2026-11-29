@@ -74,7 +74,7 @@ const CICLO_STATUS = [
   "NEGOCIANDO", "VISITA", "OPORTUNIDADE_VENDAS", "NEGOCIANDO",
 ];
 
-const PRIORIDADES = ["ALTA", "MEDIA", "BAIXA"];
+const PRIORIDADES = ["Alta", "Média", "Baixa"];
 
 function aleatorio(lista) {
   return lista[Math.floor(Math.random() * lista.length)];
@@ -186,7 +186,7 @@ async function criar() {
         data: {
           leadId: lead.id,
           userId: vendedor.id,
-          type: aleatorio(["LIGACAO", "WHATSAPP", "EMAIL", "REUNIAO"]),
+          type: aleatorio(["Ligação", "WhatsApp", "E-mail", "Reunião"]),
           outcome: "ATENDEU",
           salesStatus: statusCliente,
           notes: `${TAG} acionamento de demonstracao`,

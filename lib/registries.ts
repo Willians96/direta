@@ -52,6 +52,58 @@ export function rotuloSituacaoTurma(valor?: string | null): string {
 }
 
 /**
+ * Prioridades do lead — depois do cadastro, o que é gravado é o texto da
+ * prioridade. Os códigos abaixo são os valores antigos (antes do cadastro),
+ * mantidos só para o histórico já gravado.
+ */
+const ROTULOS_PRIORIDADE: Record<string, string> = {
+  ALTA: "Alta",
+  MEDIA: "Média",
+  BAIXA: "Baixa",
+};
+
+export function rotuloPrioridade(valor?: string | null): string {
+  if (!valor) return "—";
+  return ROTULOS_PRIORIDADE[valor] ?? valor;
+}
+
+export type PrioridadeVariant =
+  | "default"
+  | "success"
+  | "warning"
+  | "danger"
+  | "info"
+  | "secondary"
+  | "neutral";
+
+/** Cor do badge da prioridade (a primeira do cadastro é a mais urgente). */
+export function variantePrioridade(valor?: string | null): PrioridadeVariant {
+  const rotulo = rotuloPrioridade(valor).toLowerCase();
+  if (rotulo === "alta") return "danger";
+  if (rotulo === "média" || rotulo === "media") return "warning";
+  if (rotulo === "baixa") return "neutral";
+  return "default";
+}
+
+/**
+ * Tipos de contato do follow-up — o que é gravado é o texto do cadastro.
+ * Os códigos abaixo são os valores antigos (antes do cadastro).
+ */
+const ROTULOS_TIPO_CONTATO: Record<string, string> = {
+  LIGACAO: "Ligação",
+  WHATSAPP: "WhatsApp",
+  EMAIL: "E-mail",
+  REUNIAO: "Reunião",
+  VISITA: "Visita",
+  OUTRO: "Outro",
+};
+
+export function rotuloTipoContato(valor?: string | null): string {
+  if (!valor) return "—";
+  return ROTULOS_TIPO_CONTATO[valor] ?? valor;
+}
+
+/**
  * Mantém a ordem original dos itens que já existiam e coloca os novos
  * (cadastrados pela cliente) no final, em ordem alfabética.
  */

@@ -40,7 +40,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getLeadFollowupHistory } from "@/lib/actions/followups";
 import { getLeadMessages } from "@/lib/actions/messages";
-import { getSituacoesClienteAtivas } from "@/lib/registries-db";
+import { getSituacoesClienteAtivas, getPrioridadesAtivas, getTiposContatoAtivas } from "@/lib/registries-db";
 
 export default async function LeadDetailPage({
   params,
@@ -87,11 +87,20 @@ export default async function LeadDetailPage({
     redirect("/vendas/leads");
   }
 
-  const [followups, messages, situacoesCliente, courses, campaigns, vendedores, fontes] =
-    await Promise.all([
-      getLeadFollowupHistory(lead.id),
-      getLeadMessages(lead.id),
-      getSituacoesClienteAtivas(),
+  const [
+    followups,
+    messages,
+    situacoesCliente,
+    courses,
+    campaigns,
+    vendedores,
+    fontes,
+    prioridades,
+    tiposContato,
+  ] = await Promise.all([
+    getLeadFollowupHistory(lead.id),
+    getLeadMessages(lead.id),
+    getSituacoesClienteAtivas(),
       prisma.course.findMany({
         where: { status: "ATIVO" },
         select: { id: true, name: true },
@@ -112,6 +121,8 @@ export default async function LeadDetailPage({
         select: { id: true, description: true },
         orderBy: { description: "asc" },
       }),
+      getPrioridadesAtivas(),
+      getTiposContatoAtivas(),
     ]);
 
   // Situações restritas a um curso só valem para os leads desse curso.
@@ -338,6 +349,7 @@ export default async function LeadDetailPage({
                 vendedores={vendedores}
                 fontes={fontes}
                 situacoesCliente={situacoesCliente}
+                prioridades={prioridades}
               />
               <ChatDialog
                 leadId={lead.id}

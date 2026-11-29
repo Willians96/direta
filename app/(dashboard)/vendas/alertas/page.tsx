@@ -76,7 +76,7 @@ export default async function VendasAlertasPage() {
     fullName: string;
     status: string;
     salesStatus: string;
-    priority: "ALTA" | "MEDIA" | "BAIXA";
+    priority: string;
     courseName: string | null;
     createdAt: Date;
     lastContactAt: Date;

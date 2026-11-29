@@ -31,7 +31,7 @@ import { AlertsCard } from "@/components/shared/followups/alerts-card";
 import { RegisterFollowupDialog } from "@/components/shared/followups/register-followup-dialog";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { getSituacoesClienteAtivas } from "@/lib/registries-db";
+import { getSituacoesClienteAtivas, getPrioridadesAtivas } from "@/lib/registries-db";
 import {
   formatCurrency,
   formatDate,
@@ -182,15 +182,17 @@ export default async function VendasDashboardPage() {
     };
   });
 
+  // Desempate: prioridade do cadastro (a 1ª é a mais urgente), depois mais parado
+  const prioridades = await getPrioridadesAtivas();
+  const prioW = new Map(prioridades.map((p, i) => [p.value, i]));
   const meusLeadsOrdenados = [...meusLeadsComDias]
     .filter((l) => !["APROVADA", "PERDIDA"].includes(l.status))
     .sort((a, b) => {
       const pa = STATUS_PRIORITY[a.status] ?? 99;
       const pb = STATUS_PRIORITY[b.status] ?? 99;
       if (pa !== pb) return pa - pb;
-      // Desempate: prioridade ALTA primeiro, depois mais parado
-      const prioW = { ALTA: 0, MEDIA: 1, BAIXA: 2 } as Record<string, number>;
-      const pDiff = (prioW[a.priority] ?? 1) - (prioW[b.priority] ?? 1);
+      const pDiff =
+        (prioW.get(a.priority) ?? 1) - (prioW.get(b.priority) ?? 1);
       if (pDiff !== 0) return pDiff;
       return b.daysSinceLastContact - a.daysSinceLastContact;
     })

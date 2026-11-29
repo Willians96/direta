@@ -12,7 +12,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import { LeadPriority } from "@prisma/client";
+import { prioridadePorScore } from "@/lib/registries-db";
 import { analisarMensagem, type AnaliseFinal } from "./analyze";
 import { digitosComparaveis, normalizarTelefone, nomeUtil } from "./normalize";
 
@@ -70,11 +70,7 @@ async function acharLead(waId: string, phone: string) {
   return prisma.lead.findUnique({ where: { id: achado.id } });
 }
 
-function prioridadePorScore(score: number): LeadPriority {
-  if (score >= 70) return "ALTA";
-  if (score >= 40) return "MEDIA";
-  return "BAIXA";
-}
+// A prioridade vem do cadastro de Prioridades (Administração › Prioridades).
 
 export async function processarMensagemWhatsApp(
   entrada: EntradaWhatsApp
@@ -120,7 +116,7 @@ export async function processarMensagemWhatsApp(
           phone,
           source: "WhatsApp",
           status: "NOVO",
-          priority: "MEDIA",
+          priority: await prioridadePorScore(0),
           whatsappId: entrada.waId,
           notes: "Lead captado pelo WhatsApp da Captação.",
           createdById: autor.id,
@@ -194,7 +190,7 @@ export async function processarMensagemWhatsApp(
               aiModel: analise.model,
               aiRaw: analise.model === "llm" ? JSON.stringify(analise) : null,
               aiAnalyzedAt: new Date(),
-              priority: prioridadePorScore(analise.score),
+              priority: await prioridadePorScore(analise.score),
               notes: [
                 lead.notes,
                 `📲 WhatsApp (${analise.model === "llm" ? "análise por IA" : "análise por regras"}): ${analise.resumo}`,

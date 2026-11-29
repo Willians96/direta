@@ -69,11 +69,16 @@ const LINHAS_STATUS: { status: string; label: string }[] = [
   { status: "VISITA", label: "VISITA" },
 ];
 
-/** Fontes com prioridade no acompanhamento da cliente. */
+/**
+ * Fontes com prioridade no acompanhamento da cliente.
+ * O `id` é o vínculo com o cadastro de Formas de Conhecimento (Fontes):
+ * o painel casa o lead pela fonte escolhida, e não pelo nome — assim
+ * renomear a Fonte no cadastro não zera este quadro.
+ */
 const FONTES_PRIO = [
-  { rotulo: "INDICAÇÃO", nome: "Indicação" },
-  { rotulo: "FACHADA", nome: "Fachada" },
-  { rotulo: "LIGAÇÃO", nome: "Ligação" },
+  { rotulo: "INDICAÇÃO", id: "fonte_indicacao", nome: "Indicação" },
+  { rotulo: "FACHADA", id: "fonte_fachada", nome: "Fachada" },
+  { rotulo: "LIGAÇÃO", id: "fonte_ligacao", nome: "Ligação" },
 ];
 
 /** Status que encerram o ciclo — o lead não é considerado "parado". */
@@ -198,7 +203,7 @@ export default async function CaptacaoDashboardPage({
         courseId: true,
         socialNetwork: true,
         company: true,
-        lead: { select: { source: true, assignedToId: true, campaignId: true } },
+        lead: { select: { source: true, sourceId: true, assignedToId: true, campaignId: true } },
       },
     }),
     // Acionamentos (follow-ups) do mês
@@ -319,13 +324,43 @@ export default async function CaptacaoDashboardPage({
   }
 
   // ---------- 3. FONTES PRIO ----------
-  const fonteDeLead = (lead: { source?: string | null }) =>
-    (lead.source ?? "").trim().toLowerCase();
+  // A fonte do lead é identificada pelo VÍNCULO (sourceId). Para leads antigos
+  // (sem vínculo) cai para a comparação pelo nome.
+  const fontesPrioritarias = await prisma.leadSource.findMany({
+    where: {
+      OR: [
+        { id: { in: FONTES_PRIO.map((f) => f.id) } },
+        { description: { in: FONTES_PRIO.map((f) => f.nome) } },
+      ],
+    },
+    select: { id: true, description: true },
+  });
+
+  // Resolve cada fonte prioritária no cadastro: prioriza o vínculo (id) e
+  // cai para o nome — assim renomear a Fonte não zera os quadros.
+  const cadastroDaFonte = (f: { id: string; nome: string }) =>
+    fontesPrioritarias.find((c) => c.id === f.id) ??
+    fontesPrioritarias.find(
+      (c) => c.description.toLowerCase() === f.nome.toLowerCase()
+    );
+
+  const idDaFonte = (f: { id: string; nome: string }) =>
+    cadastroDaFonte(f)?.id ?? f.id;
+  const nomeDaFonte = (f: { id: string; nome: string }) =>
+    (cadastroDaFonte(f)?.description ?? f.nome).toLowerCase();
+
+  // A fonte do lead é identificada pelo VÍNCULO (sourceId). Para leads antigos
+  // (sem vínculo) cai para a comparação pelo nome.
+  const daFonte = (
+    f: { id: string; nome: string },
+    lead: { source?: string | null; sourceId?: string | null }
+  ) => {
+    if (lead.sourceId) return lead.sourceId === idDaFonte(f);
+    return (lead.source ?? "").trim().toLowerCase() === nomeDaFonte(f);
+  };
 
   const blocoPrio = FONTES_PRIO.map((f) => {
-    const leadsDaFonte = leadsMes.filter(
-      (l) => fonteDeLead(l) === f.nome.toLowerCase()
-    );
+    const leadsDaFonte = leadsMes.filter((l) => daFonte(f, l));
     const leadsPorVendedor = new Map<string, number>();
     for (const l of leadsDaFonte) {
       const v = l.assignedToId ?? "__sem__";
@@ -334,7 +369,7 @@ export default async function CaptacaoDashboardPage({
     const matrPorVendedorFonte = new Map<string, number>();
     for (const m of matriculas) {
       if (m.createdAt < inicioMes || m.createdAt > fimMes) continue;
-      if (fonteDeLead(m.lead) !== f.nome.toLowerCase()) continue;
+      if (!daFonte(f, m.lead)) continue;
       matrPorVendedorFonte.set(
         m.enrolledById,
         (matrPorVendedorFonte.get(m.enrolledById) ?? 0) + 1
@@ -417,7 +452,7 @@ export default async function CaptacaoDashboardPage({
   const indicacoesPorVendedor = new Map<string, number>();
   const indicacoesPorDia = new Map<string, number>(); // chave: userId|data
   for (const l of leadsMes) {
-    if (fonteDeLead(l) !== "indicação") continue;
+    if (!daFonte(FONTES_PRIO[0], l)) continue;
     const v = l.assignedToId ?? "__sem__";
     indicacoesPorVendedor.set(v, (indicacoesPorVendedor.get(v) ?? 0) + 1);
     const chave = `${v}|${dataKey(l.createdAt)}`;
