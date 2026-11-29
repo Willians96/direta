@@ -151,7 +151,6 @@ export default async function CaptacaoDashboardPage({
     fontes,
     campanhas,
     cursos,
-    leadsDoMesPorFonte,
     situacoesCliente,
   ] = await Promise.all([
     // Vendedores (equipe de vendas)
@@ -248,12 +247,6 @@ export default async function CaptacaoDashboardPage({
     prisma.course.findMany({
       select: { id: true, name: true },
       orderBy: { name: "asc" },
-    }),
-    // Contagem por fonte no mês (texto da fonte)
-    prisma.lead.groupBy({
-      by: ["source"],
-      where: { createdAt: { gte: inicioMes, lte: fimMes } },
-      _count: { _all: true },
     }),
     // Situações personalizadas do cliente — viram coluna no Fechamento por curso
     getSituacoesClienteAtivas(),
@@ -384,13 +377,23 @@ export default async function CaptacaoDashboardPage({
   });
 
   // ---------- 4. FONTE (CONHECIMENTO) ----------
+  // A contagem do mês segue o VÍNCULO do lead com a Fonte (sourceId): assim
+  // renomear a Fonte no cadastro não divide a linha nem zera o mês.
+  const descricaoDaFonte = (lead: {
+    source?: string | null;
+    sourceId?: string | null;
+  }) => {
+    if (lead.sourceId) {
+      const cadastro = fontes.find((f) => f.id === lead.sourceId);
+      if (cadastro) return cadastro.description;
+    }
+    return (lead.source ?? "").trim() || "Não informado";
+  };
+
   const contagemFonteMes = new Map<string, number>();
-  for (const g of leadsDoMesPorFonte) {
-    const chave = (g.source ?? "").trim() || "Não informado";
-    contagemFonteMes.set(
-      chave,
-      (contagemFonteMes.get(chave) ?? 0) + g._count._all
-    );
+  for (const l of leadsMes) {
+    const chave = descricaoDaFonte(l);
+    contagemFonteMes.set(chave, (contagemFonteMes.get(chave) ?? 0) + 1);
   }
   const totalClientesMes = leadsMes.length;
 
