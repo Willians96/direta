@@ -75,6 +75,7 @@ export function EditLeadDialog({
 }: Props) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [erro, setErro] = useState<string | null>(null);
 
   const {
     register,
@@ -125,22 +126,35 @@ export function EditLeadDialog({
     return todas;
   }, [situacoesCliente, courseId, salesStatus]);
 
-  const onSubmit = handleSubmit((data) => {
-    const formData = new FormData();
-    Object.entries(data).forEach(([k, v]) => {
-      if (v !== undefined && v !== null) formData.append(k, String(v));
-    });
+  const onSubmit = handleSubmit(
+    (data) => {
+      setErro(null);
+      const formData = new FormData();
+      Object.entries(data).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) formData.append(k, String(v));
+      });
 
-    startTransition(async () => {
-      const result = await updateLeadAction(lead.id, formData);
-      if (result.ok) {
-        toast.success(result.message ?? "Lead atualizado!");
-        setOpen(false);
-      } else {
-        toast.error(result.error ?? "Erro ao atualizar o lead.");
-      }
-    });
-  });
+      startTransition(async () => {
+        const result = await updateLeadAction(lead.id, formData);
+        if (result.ok) {
+          toast.success(result.message ?? "Lead atualizado!");
+          setOpen(false);
+        } else {
+          const mensagem = result.error ?? "Erro ao atualizar o lead.";
+          setErro(mensagem);
+          toast.error(mensagem);
+        }
+      });
+    },
+    (invalid) => {
+      // Validação do formulário: mostra o primeiro problema em vez de
+      // "não aconteceu nada" ao clicar em salvar.
+      const primeiro = Object.values(invalid)[0]?.message as string | undefined;
+      const mensagem =
+        primeiro ?? "Confira os campos do formulário antes de salvar.";
+      setErro(mensagem);
+    }
+  );
 
   const selectClass =
     "mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm";
@@ -163,6 +177,11 @@ export function EditLeadDialog({
         </DialogHeader>
 
         <form onSubmit={onSubmit} className="space-y-4">
+          {erro && (
+            <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {erro}
+            </div>
+          )}
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2 md:col-span-2">
               <Label htmlFor="fullName">Nome completo *</Label>

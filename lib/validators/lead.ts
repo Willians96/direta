@@ -16,7 +16,10 @@ export const createLeadSchema = z.object({
   campaignId: z.string().cuid().optional().or(z.literal("")),
   assignedToId: z.string().cuid().optional().or(z.literal("")),
   source: z.string().max(80).optional().or(z.literal("")),
-  sourceId: z.string().cuid().optional().or(z.literal("")),
+  // As Formas de Conhecimento (Fontes) têm ids próprios ("fonte_facebook",
+  // "fonte_whatsapp", ...) — não são cuids. Exigir cuid aqui quebrava o
+  // cadastro do cliente com "Invalid input" quando uma Fonte era escolhida.
+  sourceId: z.string().max(80).optional().or(z.literal("")),
   priority: z.enum(["ALTA", "MEDIA", "BAIXA"]).default("MEDIA"),
   salesStatus: z.string().max(60).optional().or(z.literal("")),
   notes: z.string().max(2000).optional().or(z.literal("")),
@@ -84,7 +87,8 @@ export const updateLeadSchema = z.object({
   courseId: z.string().cuid().optional().or(z.literal("")),
   campaignId: z.string().cuid().optional().or(z.literal("")),
   assignedToId: z.string().cuid().optional().or(z.literal("")),
-  sourceId: z.string().cuid().optional().or(z.literal("")),
+  // Id da Fonte pode ser "fonte_facebook", "fonte_whatsapp", ... (não é cuid).
+  sourceId: z.string().max(80).optional().or(z.literal("")),
   notes: z.string().max(2000).optional().or(z.literal("")),
 });
 

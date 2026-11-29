@@ -213,6 +213,41 @@ export async function updateLeadAction(
         })
       : null;
 
+    // Confere os vínculos (ids vindos de outros cadastros) para devolver
+    // uma mensagem clara em vez de erro de chave estrangeira.
+    const [curso, campanha, vendedor] = await Promise.all([
+      data.courseId
+        ? prisma.course.findUnique({
+            where: { id: data.courseId },
+            select: { id: true },
+          })
+        : null,
+      data.campaignId
+        ? prisma.campaign.findUnique({
+            where: { id: data.campaignId },
+            select: { id: true },
+          })
+        : null,
+      data.assignedToId
+        ? prisma.user.findFirst({
+            where: { id: data.assignedToId, role: "VENDAS" },
+            select: { id: true },
+          })
+        : null,
+    ]);
+    if (data.courseId && !curso) {
+      return { ok: false, error: "Curso de interesse não encontrado." };
+    }
+    if (data.campaignId && !campanha) {
+      return { ok: false, error: "Campanha não encontrada." };
+    }
+    if (data.assignedToId && !vendedor) {
+      return { ok: false, error: "Vendedor não encontrado." };
+    }
+    if (data.sourceId && !fonte) {
+      return { ok: false, error: "Fonte não encontrada." };
+    }
+
     // Vendedor não altera a atribuição do lead (só ADMIN/CAPTAÇÃO redistribuem).
     const assignedToId =
       actor.role === "VENDAS" ? lead.assignedToId : data.assignedToId || null;
