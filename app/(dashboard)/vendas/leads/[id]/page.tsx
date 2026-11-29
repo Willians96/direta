@@ -158,6 +158,7 @@ export default async function LeadDetailPage({
               leadId={lead.id}
               leadName={lead.fullName}
               situacoesCliente={situacoesDoLead}
+              tiposContato={tiposContato}
             />
           </div>
         }
@@ -381,6 +382,7 @@ export default async function LeadDetailPage({
                 triggerLabel="Registrar Follow-up"
                 triggerVariant="outline"
                 situacoesCliente={situacoesDoLead}
+                tiposContato={tiposContato}
               />
               {lead.enrollment ? (
                 <div className="flex w-full items-center justify-start rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700">
