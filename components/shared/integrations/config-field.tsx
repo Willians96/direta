@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +51,14 @@ export function Campo({
 }) {
   const [visivel, setVisivel] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const refCampo = useRef<HTMLInputElement>(null);
+
+  // Alguns navegadores (Chrome/Edge) preenchem ou restauram sozinhos um valor
+  // antigo em campo de senha — um "exemplo" digitado por outra pessoa ficava
+  // na tela e parecia credencial gravada. O campo sempre começa vazio.
+  useEffect(() => {
+    if (refCampo.current) refCampo.current.value = "";
+  }, []);
 
   const copiar = async () => {
     if (!valorInicial) return;
@@ -79,6 +87,7 @@ export function Campo({
           <Input
             id={name}
             name={name}
+            ref={refCampo}
             type={secret && !visivel ? "password" : "text"}
             placeholder={
               placeholder ||
