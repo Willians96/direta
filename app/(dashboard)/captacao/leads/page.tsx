@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { UserPlus, Filter, Plus, X } from "lucide-react";
+import { UserPlus, Filter, Plus, X, Pencil } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/page-header";
 import { AssignSellerSelect } from "@/components/shared/leads/assign-seller-select";
+import { EditLeadDialog } from "@/components/shared/leads/edit-lead-dialog";
 import {
   SalesStatusBadge,
   SALES_STATUS_OPTIONS,
@@ -104,6 +105,8 @@ export default async function LeadsPage({
     priority?: string;
     courseId?: string;
     semFollowup?: string;
+    /** Lead recém-cadastrado (após o cadastro, a Captação volta para cá). */
+    cadastrado?: string;
   }>;
 }) {
   const session = await auth();
@@ -118,6 +121,7 @@ export default async function LeadsPage({
   const priorityFilter = params.priority || undefined;
   const courseFilter = params.courseId ?? "";
   const semFollowup = params.semFollowup === "1";
+  const leadCadastradoId = params.cadastrado || null;
 
   // Busca por nome/telefone/e-mail (aplicada na faixa e na tabela)
   const busca: any = q
@@ -164,7 +168,7 @@ export default async function LeadsPage({
   if (courseFilter) where.courseId = courseFilter;
   if (semFollowup) where.followups = { none: {} };
 
-  const [leads, courses, vendedores, situacoesCliente, prioridades] =
+  const [leads, courses, vendedores, situacoesCliente, prioridades, campanhas, fontes] =
     await Promise.all([
     prisma.lead.findMany({
       where,
@@ -188,6 +192,17 @@ export default async function LeadsPage({
     }),
     getSituacoesClienteAtivas(),
     getPrioridadesAtivas(),
+    // Cadastros usados na janela "Editar cadastro do lead" (Sprint 29).
+    prisma.campaign.findMany({
+      where: { status: "ATIVA" },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.leadSource.findMany({
+      where: { active: true },
+      select: { id: true, description: true },
+      orderBy: { description: "asc" },
+    }),
   ]);
 
   const totalTabela = await prisma.lead.count({ where });
@@ -236,6 +251,27 @@ export default async function LeadsPage({
       />
 
       <div className="space-y-4 p-4 md:p-6">
+        {/* Aviso de cadastro concluído (Sprint 29): o lead acabou de ser criado e
+            pode ser alterado na hora pelo botão "Editar" da tabela. */}
+        {leadCadastradoId && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <span>
+              <strong>Lead cadastrado!</strong>{" "}
+              {leads.find((l) => l.id === leadCadastradoId)?.fullName
+                ? `O cadastro de ${leads.find((l) => l.id === leadCadastradoId)?.fullName} já está na lista abaixo.`
+                : "O cadastro já está na lista abaixo."}{" "}
+              Precisa corrigir alguma informação? Use o botão{" "}
+              <span className="inline-flex items-center gap-1 font-medium">
+                <Pencil className="h-3.5 w-3.5" /> Editar
+              </span>{" "}
+              na linha do lead.
+            </span>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/captacao/leads">Fechar aviso</Link>
+            </Button>
+          </div>
+        )}
+
         {/* Faixa de indicadores — resumo do mês atual */}
         <div>
           <div className="mb-2 flex items-center justify-between">
@@ -421,6 +457,7 @@ export default async function LeadsPage({
                       <th className="px-3 py-3 md:px-4">Status</th>
                       <th className="px-3 py-3 md:px-4">Vende</th>
                       <th className="px-3 py-3 md:px-4">Atualizado</th>
+                      <th className="px-3 py-3 md:px-4">Ações</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -496,6 +533,34 @@ export default async function LeadsPage({
                         {/* ATUALIZADO */}
                         <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-500 md:px-4">
                           {formatDateTime(lead.updatedAt)}
+                        </td>
+
+                        {/* AÇÕES — alterar o cadastro do lead (Sprint 29) */}
+                        <td className="whitespace-nowrap px-3 py-3 md:px-4">
+                          <EditLeadDialog
+                            triggerVariant="icon"
+                            lead={{
+                              id: lead.id,
+                              fullName: lead.fullName,
+                              phone: lead.phone,
+                              email: lead.email,
+                              cpf: lead.cpf,
+                              status: lead.status,
+                              salesStatus: lead.salesStatus,
+                              priority: lead.priority,
+                              courseId: lead.courseId,
+                              campaignId: lead.campaignId,
+                              assignedToId: lead.assignedTo?.id ?? null,
+                              sourceId: lead.sourceId,
+                              notes: lead.notes,
+                            }}
+                            courses={courses}
+                            campaigns={campanhas}
+                            vendedores={vendedores}
+                            fontes={fontes}
+                            situacoesCliente={situacoesCliente}
+                            prioridades={prioridades}
+                          />
                         </td>
                       </tr>
                     ))}

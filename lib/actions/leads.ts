@@ -378,7 +378,17 @@ export async function createLeadAndRedirect(formData: FormData) {
 
   try {
     const result = await createLeadAction(raw as CreateLeadInput);
-    redirect(`/vendas/leads/${result.id}`);
+    // Onde o cadastro leva depois de salvar (Sprint 29):
+    //   - ADMIN: abre a ficha do lead (lá fica o botão "Editar lead");
+    //   - CAPTAÇÃO: volta para a lista do cadastro — a área /vendas é restrita
+    //     a ADMIN/VENDAS, então a Captação seria expulsa da tela e ficaria sem
+    //     ver (nem poder alterar) o lead que acabou de cadastrar.
+    const actor = await auth();
+    const role = (actor?.user as any)?.role as string | undefined;
+    if (role === "ADMIN") {
+      redirect(`/vendas/leads/${result.id}`);
+    }
+    redirect(`/captacao/leads?cadastrado=${result.id}`);
   } catch (e: any) {
     // Erro de validação (ex.: situação restrita a outro curso) volta ao
     // formulário com a mensagem, em vez de derrubar a tela.

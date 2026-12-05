@@ -64,6 +64,11 @@ type Props = {
   /** Prioridades ativas (Administração › Prioridades). */
   prioridades?: { value: string; label: string }[];
   triggerLabel?: string;
+  /**
+   * "outline" = botão com texto (usado na ficha do lead);
+   * "icon" = botão só com o lápis (usado na tabela do cadastro, Sprint 29).
+   */
+  triggerVariant?: "outline" | "icon";
 };
 
 export function EditLeadDialog({
@@ -75,6 +80,7 @@ export function EditLeadDialog({
   situacoesCliente = [],
   prioridades = [],
   triggerLabel = "Editar lead",
+  triggerVariant = "outline",
 }: Props) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -165,9 +171,17 @@ export function EditLeadDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="w-full justify-start">
-          <Pencil className="mr-2 h-4 w-4" />
-          {triggerLabel}
+        <Button
+          variant="outline"
+          size={triggerVariant === "icon" ? "icon" : "default"}
+          className={triggerVariant === "icon" ? "h-8 w-8" : "w-full justify-start"}
+          title={triggerVariant === "icon" ? "Editar cadastro do lead" : undefined}
+          aria-label={triggerVariant === "icon" ? "Editar cadastro do lead" : undefined}
+        >
+          <Pencil
+            className={triggerVariant === "icon" ? "h-4 w-4" : "mr-2 h-4 w-4"}
+          />
+          {triggerVariant !== "icon" && triggerLabel}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
