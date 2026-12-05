@@ -39,16 +39,11 @@ import {
   updateEnrollmentStatusAction,
 } from "@/lib/actions/classes";
 import { EnrollDialog } from "./enroll-dialog";
-import { rotuloSituacaoTurma } from "@/lib/registries";
+import { rotuloSituacaoTurma, varianteSituacaoTurma } from "@/lib/registries";
 
 export const dynamic = "force-dynamic";
 
-const STATUS_VARIANTS: Record<string, "success" | "info" | "warning" | "neutral"> = {
-  ABERTA: "success",
-  EM_ANDAMENTO: "info",
-  ENCERRADA: "neutral",
-  CANCELADA: "warning",
-};
+
 
 const STUDENT_STATUS_VARIANTS: Record<string, "success" | "warning" | "neutral" | "info"> = {
   ATIVA: "success",
@@ -166,7 +161,7 @@ export default async function AdminTurmaDetalhePage({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <Badge variant={STATUS_VARIANTS[cls.status] ?? "neutral"} className="text-base">
+              <Badge variant={varianteSituacaoTurma(cls.status)} className="text-base">
                 {rotuloSituacaoTurma(cls.status)}
               </Badge>
             </CardContent>

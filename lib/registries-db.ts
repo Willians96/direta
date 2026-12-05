@@ -37,6 +37,16 @@ export async function getSituacoesTurmaAtivas(): Promise<RegistryOption[]> {
   return ordenadas.map((value) => ({ value, label: rotuloSituacaoTurma(value) }));
 }
 
+/** Todas as situações de turma (ativas e inativas) — para o filtro da lista. */
+export async function getSituacoesTurmaTodas(): Promise<RegistryOption[]> {
+  const situacoes = await prisma.classStatusType.findMany({
+    select: { description: true },
+  });
+
+  const ordenadas = ordenarSituacoesTurma(situacoes.map((s) => s.description));
+  return ordenadas.map((value) => ({ value, label: rotuloSituacaoTurma(value) }));
+}
+
 /** Todas as formas de pagamento (ativas e inativas) — para exibir rótulos. */
 export async function getFormasPagamento(): Promise<RegistryOption[]> {
   const formas = await prisma.paymentMethodType.findMany({

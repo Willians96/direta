@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Users, ExternalLink, Calendar, Clock } from "lucide-react";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -22,30 +24,31 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
 import { deleteClassAction } from "@/lib/actions/classes";
-import { rotuloSituacaoTurma } from "@/lib/registries";
-import { getSituacoesTurmaAtivas } from "@/lib/registries-db";
+import { rotuloSituacaoTurma, varianteSituacaoTurma } from "@/lib/registries";
+import { getSituacoesTurmaAtivas, getSituacoesTurmaTodas } from "@/lib/registries-db";
+import { ClassStatusFilter } from "@/components/shared/turmas/class-status-filter";
 import { ClassFormDialog } from "./class-form-dialog";
 
 export const dynamic = "force-dynamic";
-
-const STATUS_VARIANTS: Record<string, "success" | "info" | "warning" | "neutral"> = {
-  ABERTA: "success",
-  EM_ANDAMENTO: "info",
-  ENCERRADA: "neutral",
-  CANCELADA: "warning",
-};
 
 const DAY_LABELS: Record<string, string> = {
   SEG: "Seg", TER: "Ter", QUA: "Qua", QUI: "Qui", SEX: "Sex", SAB: "Sáb", DOM: "Dom",
 };
 
-export default async function AdminTurmasPage() {
+export default async function AdminTurmasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ situacao?: string }>;
+}) {
   const session = await auth();
   if ((session?.user as any)?.role !== "ADMIN") {
     redirect("/");
   }
 
-  const [classes, courses, professors, situacoes] = await Promise.all([
+  const params = await searchParams;
+  const situacaoFiltro = (params.situacao ?? "").trim();
+
+  const [classes, courses, professors, situacoes, situacoesTodas] = await Promise.all([
     prisma.class.findMany({
       orderBy: { startDate: "desc" },
       include: {
@@ -69,11 +72,10 @@ export default async function AdminTurmasPage() {
       orderBy: { name: "asc" },
     }),
     getSituacoesTurmaAtivas(),
+    getSituacoesTurmaTodas(),
   ]);
 
   const total = classes.length;
-  const abertas = classes.filter((c) => c.status === "ABERTA").length;
-  const emAndamento = classes.filter((c) => c.status === "EM_ANDAMENTO").length;
   const totalAlunos = classes.reduce((acc, c) => acc + c._count.students, 0);
   const lotacaoMedia =
     classes.length > 0
@@ -83,6 +85,21 @@ export default async function AdminTurmasPage() {
             100
         )
       : 0;
+
+  // Contagem por situação (todas as turmas, não só as filtradas) — o card de
+  // cada situação filtra a lista ao clique.
+  const contagemPorSituacao = new Map<string, number>();
+  for (const c of classes) {
+    contagemPorSituacao.set(c.status, (contagemPorSituacao.get(c.status) ?? 0) + 1);
+  }
+
+  const turmasFiltradas = situacaoFiltro
+    ? classes.filter((c) => c.status === situacaoFiltro)
+    : classes;
+  const rotuloFiltro = situacaoFiltro
+    ? situacoes.find((s) => s.value === situacaoFiltro)?.label ??
+      rotuloSituacaoTurma(situacaoFiltro)
+    : null;
 
   return (
     <div>
@@ -94,7 +111,7 @@ export default async function AdminTurmasPage() {
       />
 
       <div className="space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-slate-500">
@@ -103,28 +120,46 @@ export default async function AdminTurmasPage() {
             </CardHeader>
             <CardContent>
               <p className="text-3xl font-bold">{total}</p>
+              <p className="text-xs text-slate-500">turmas</p>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-slate-500">
-                Abertas
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-3xl font-bold text-emerald-600">{abertas}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-slate-500">
-                Em andamento
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-3xl font-bold text-sky-600">{emAndamento}</p>
-            </CardContent>
-          </Card>
+
+          {/* Um card por situação do cadastro — clicar filtra a lista. */}
+          {situacoes.map((s) => {
+            const contagem = contagemPorSituacao.get(s.value) ?? 0;
+            const selecionada = situacaoFiltro === s.value;
+            return (
+              <Link
+                key={s.value}
+                href={`/admin/turmas${situacaoFiltro === s.value ? "" : `?situacao=${encodeURIComponent(s.value)}`}`}
+                className={`rounded-lg transition-shadow hover:shadow-md ${
+                  selecionada ? "ring-2 ring-direta-orange" : ""
+                }`}
+                title={`Ver as turmas com situação "${s.label}"`}
+              >
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-slate-500">
+                      {s.label}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p
+                      className={`text-3xl font-bold ${
+                        selecionada ? "text-direta-orange" : ""
+                      }`}
+                    >
+                      {contagem}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {contagem === 1 ? "turma" : "turmas"}
+                    </p>
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
+
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-slate-500">
@@ -141,8 +176,33 @@ export default async function AdminTurmasPage() {
         </div>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Lista de turmas</CardTitle>
+          <CardHeader className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle>Lista de turmas</CardTitle>
+              <CardDescription>
+                {rotuloFiltro ? (
+                  <>
+                    Mostrando {turmasFiltradas.length} de {total} turmas — situação{" "}
+                    <strong>{rotuloFiltro}</strong>.{" "}
+                    <Link
+                      href="/admin/turmas"
+                      className="font-medium text-direta-orange hover:underline"
+                    >
+                      Ver todas
+                    </Link>
+                  </>
+                ) : (
+                  "Todas as turmas cadastradas"
+                )}
+              </CardDescription>
+            </div>
+            <Suspense
+              fallback={
+                <div className="h-10 w-[240px] animate-pulse rounded-md bg-slate-100" />
+              }
+            >
+              <ClassStatusFilter situacoes={situacoesTodas} atual={situacaoFiltro} />
+            </Suspense>
           </CardHeader>
           <CardContent>
             <Table>
@@ -153,19 +213,22 @@ export default async function AdminTurmasPage() {
                   <TableHead>Horário</TableHead>
                   <TableHead>Professor</TableHead>
                   <TableHead>Lotação</TableHead>
+                  <TableHead>Período</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {classes.length === 0 ? (
+                {turmasFiltradas.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center text-slate-500">
-                      Nenhuma turma cadastrada.
+                    <TableCell colSpan={8} className="text-center text-slate-500">
+                      {rotuloFiltro
+                        ? `Nenhuma turma com a situação "${rotuloFiltro}".`
+                        : "Nenhuma turma cadastrada."}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  classes.map((cls) => {
+                  turmasFiltradas.map((cls) => {
                     const schedule = cls.schedule as any;
                     const dias = (schedule?.days as string[]) ?? [];
                     return (
@@ -232,13 +295,25 @@ export default async function AdminTurmasPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={STATUS_VARIANTS[cls.status] ?? "neutral"}>
-                            {rotuloSituacaoTurma(cls.status)}
-                          </Badge>
-                          <div className="mt-1 text-xs text-slate-500">
+                          <div className="text-xs text-slate-600">
                             <Calendar className="inline h-3 w-3" />{" "}
                             {formatDate(cls.startDate)}
                           </div>
+                          <div className="mt-0.5 text-xs text-slate-500">
+                            {cls.endDate ? (
+                              <>
+                                <Calendar className="inline h-3 w-3" />{" "}
+                                {formatDate(cls.endDate)}
+                              </>
+                            ) : (
+                              <span className="text-slate-400">sem data final</span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={varianteSituacaoTurma(cls.status)}>
+                            {rotuloSituacaoTurma(cls.status)}
+                          </Badge>
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">

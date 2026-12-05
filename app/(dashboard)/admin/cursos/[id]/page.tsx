@@ -34,19 +34,14 @@ import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { rotuloPagamento, rotuloSituacaoTurma } from "@/lib/registries";
+import { rotuloPagamento, rotuloSituacaoTurma, varianteSituacaoTurma } from "@/lib/registries";
 import { getFormasPagamentoAtivas, getSituacoesTurmaAtivas } from "@/lib/registries-db";
 import { CourseFormDialog } from "../course-form-dialog";
 import { ClassFormDialog } from "../../turmas/class-form-dialog";
 
 export const dynamic = "force-dynamic";
 
-const CLASS_STATUS_VARIANTS: Record<string, "success" | "info" | "warning" | "neutral"> = {
-  ABERTA: "success",
-  EM_ANDAMENTO: "info",
-  ENCERRADA: "neutral",
-  CANCELADA: "warning",
-};
+
 
 const DAY_LABELS: Record<string, string> = {
   SEG: "Seg", TER: "Ter", QUA: "Qua", QUI: "Qui", SEX: "Sex", SAB: "Sáb", DOM: "Dom",
@@ -378,7 +373,7 @@ export default async function AdminCursoDetalhePage({
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={CLASS_STATUS_VARIANTS[cls.status] ?? "neutral"}>
+                          <Badge variant={varianteSituacaoTurma(cls.status)}>
                             {rotuloSituacaoTurma(cls.status)}
                           </Badge>
                           <div className="mt-1 text-xs text-slate-500">

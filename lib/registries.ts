@@ -22,6 +22,9 @@ const ROTULOS_PAGAMENTO: Record<string, string> = {
 const ROTULOS_SITUACAO_TURMA: Record<string, string> = {
   ABERTA: "Aberta",
   EM_ANDAMENTO: "Em andamento",
+  // "Finalizada" é o nome pedido pela cliente (30/11 — Sprint 27). O código
+  // antigo "ENCERRADA" fica aqui só para turmas gravadas antes da renomeação.
+  Finalizada: "Finalizada",
   ENCERRADA: "Encerrada",
   CANCELADA: "Cancelada",
 };
@@ -39,7 +42,12 @@ const ORDEM_PAGAMENTO = [
 ];
 
 /** Ordem original das situações de turma (as novas vão para o final). */
-const ORDEM_SITUACAO_TURMA = ["ABERTA", "EM_ANDAMENTO", "ENCERRADA", "CANCELADA"];
+const ORDEM_SITUACAO_TURMA = [
+  "ABERTA",
+  "EM_ANDAMENTO",
+  "Finalizada",
+  "CANCELADA",
+];
 
 export function rotuloPagamento(valor?: string | null): string {
   if (!valor) return "—";
@@ -49,6 +57,28 @@ export function rotuloPagamento(valor?: string | null): string {
 export function rotuloSituacaoTurma(valor?: string | null): string {
   if (!valor) return "—";
   return ROTULOS_SITUACAO_TURMA[valor] ?? valor;
+}
+
+/**
+ * Cor do badge da situação da turma.
+ *
+ * Calculada por palavra-chave, não pelo valor exato: assim continua valendo
+ * quando a cliente renomeia a situação no cadastro (ex.: "Finalizada" →
+ * "Concluída"). Aberta = verde, Em andamento = azul, Cancelada = âmbar e
+ * qualquer outra (Finalizada/Encerrada) = cinza.
+ */
+export type VarianteSituacaoTurma =
+  | "success"
+  | "info"
+  | "warning"
+  | "neutral";
+
+export function varianteSituacaoTurma(valor?: string | null): VarianteSituacaoTurma {
+  const v = (valor ?? "").toUpperCase();
+  if (v.includes("ABERT")) return "success";
+  if (v.includes("ANDAMENTO")) return "info";
+  if (v.includes("CANCEL")) return "warning";
+  return "neutral";
 }
 
 /**
