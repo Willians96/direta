@@ -121,6 +121,13 @@ export default async function VendasLeadsPage({
   const statusCount = (s: string) =>
     totalPorStatus.find((g) => g.salesStatus === s)?._count._all ?? 0;
 
+  // Conversão: matriculados ÷ total de leads (pedido da cliente em 05/12 —
+  // "um aba onde mostra a conversão de total leads x matriculados").
+  const totalLeads = totalPorStatus.reduce((acc, g) => acc + g._count._all, 0);
+  const totalMatriculados = statusCount("MATRICULADO");
+  const conversao =
+    totalLeads > 0 ? Math.round((totalMatriculados / totalLeads) * 100) : 0;
+
   // Ordena pela ordem do cadastro de prioridades (a 1ª é a mais urgente).
   const ordemPrioridade = new Map(prioridades.map((p, i) => [p.value, i]));
   const leadsOrdenados = [...leads].sort((a, b) => {
@@ -150,15 +157,13 @@ export default async function VendasLeadsPage({
 
       <div className="space-y-4 p-4 md:p-6">
         {/* Mini KPIs por Status do cliente */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-8">
           <Link
             href="/vendas/leads"
             className="rounded-md border bg-white p-3 text-center transition-colors hover:border-direta-orange"
           >
             <div className="text-xs uppercase text-slate-500">Todos</div>
-            <div className="text-xl font-bold text-slate-700">
-              {totalPorStatus.reduce((acc, g) => acc + g._count._all, 0)}
-            </div>
+            <div className="text-xl font-bold text-slate-700">{totalLeads}</div>
           </Link>
           <Link
             href="/vendas/leads?salesStatus=NEGOCIANDO"
@@ -203,6 +208,18 @@ export default async function VendasLeadsPage({
           >
             <div className="text-xs uppercase text-slate-500">🔥 Alta</div>
             <div className="text-xl font-bold text-red-600">{totalAlta}</div>
+          </Link>
+          {/* Conversão: total de leads x matriculados (7/30 = 23%) */}
+          <Link
+            href="/vendas/leads?salesStatus=MATRICULADO"
+            className="rounded-md border bg-white p-3 text-center transition-colors hover:border-emerald-400"
+            title={`${totalMatriculados} matriculados de ${totalLeads} leads = ${conversao}% de conversão`}
+          >
+            <div className="text-xs uppercase text-slate-500">Conversão</div>
+            <div className="text-xl font-bold text-emerald-600">{conversao}%</div>
+            <div className="text-[10px] text-slate-500">
+              {totalMatriculados} de {totalLeads} leads
+            </div>
           </Link>
         </div>
 
