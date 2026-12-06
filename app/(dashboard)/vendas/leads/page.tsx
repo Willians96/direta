@@ -156,8 +156,15 @@ export default async function VendasLeadsPage({
       />
 
       <div className="space-y-4 p-4 md:p-6">
-        {/* Mini KPIs por Status do cliente */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-8">
+        {/* Mini KPIs por Status do cliente.
+            O card "Oportunidade" não aparece para o vendedor (pedido da cliente
+            em 05/12 — "LEADS ATRIBUIDOS ACESSO VENDEDOR"): para o vendedor a
+            faixa fica com 7 cards, para o ADMIN com 8. */}
+        <div
+          className={`grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 ${
+            role === "VENDAS" ? "xl:grid-cols-7" : "xl:grid-cols-8"
+          }`}
+        >
           <Link
             href="/vendas/leads"
             className="rounded-md border bg-white p-3 text-center transition-colors hover:border-direta-orange"
@@ -179,15 +186,17 @@ export default async function VendasLeadsPage({
             <div className="text-xs uppercase text-slate-500">Retornar</div>
             <div className="text-xl font-bold text-sky-600">{statusCount("RETORNAR")}</div>
           </Link>
-          <Link
-            href="/vendas/leads?salesStatus=OPORTUNIDADE_VENDAS"
-            className="rounded-md border bg-white p-3 text-center transition-colors hover:border-direta-orange"
-          >
-            <div className="text-xs uppercase text-slate-500">Oportunidade</div>
-            <div className="text-xl font-bold text-direta-orange">
-              {statusCount("OPORTUNIDADE_VENDAS")}
-            </div>
-          </Link>
+          {role !== "VENDAS" && (
+            <Link
+              href="/vendas/leads?salesStatus=OPORTUNIDADE_VENDAS"
+              className="rounded-md border bg-white p-3 text-center transition-colors hover:border-direta-orange"
+            >
+              <div className="text-xs uppercase text-slate-500">Oportunidade</div>
+              <div className="text-xl font-bold text-direta-orange">
+                {statusCount("OPORTUNIDADE_VENDAS")}
+              </div>
+            </Link>
+          )}
           <Link
             href="/vendas/leads?salesStatus=MATRICULADO"
             className="rounded-md border bg-white p-3 text-center transition-colors hover:border-emerald-400"
