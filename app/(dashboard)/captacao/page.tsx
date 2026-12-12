@@ -1691,7 +1691,7 @@ export default async function CaptacaoDashboardPage({
                     <th className="px-3 py-3 text-center">Total</th>
                     <th className="px-3 py-3 text-center">Matr.</th>
                     <th className="px-3 py-3 text-center">% Fech.</th>
-                    {vendedores.map((v) => (
+                    {responsaveis.map((v) => (
                       <th key={v.id} className="px-3 py-3 text-center">
                         {v.name}
                       </th>
@@ -1701,7 +1701,7 @@ export default async function CaptacaoDashboardPage({
                 <tbody className="divide-y">
                   {fechamentoVendedor.length === 0 ? (
                     <tr>
-                      <td colSpan={4 + vendedores.length} className="px-3 py-6 text-center text-sm text-slate-500">
+                      <td colSpan={4 + responsaveis.length} className="px-3 py-6 text-center text-sm text-slate-500">
                         Nenhum curso cadastrado
                       </td>
                     </tr>
@@ -1718,7 +1718,7 @@ export default async function CaptacaoDashboardPage({
                         <td className="px-3 py-2.5 text-center text-slate-600">
                           {pct(linha.matr, linha.total)}
                         </td>
-                        {vendedores.map((v) => {
+                        {responsaveis.map((v) => {
                           const leads = linha.leadsPorVendedor[v.id] ?? 0;
                           const matr = linha.matrPorVendedor[v.id] ?? 0;
                           return (
