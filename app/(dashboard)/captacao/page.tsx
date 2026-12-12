@@ -143,6 +143,7 @@ export default async function CaptacaoDashboardPage({
 
   const [
     vendedores,
+    usuarios,
     leadsPipeline,
     leadsMes,
     matriculas,
@@ -157,6 +158,13 @@ export default async function CaptacaoDashboardPage({
     prisma.user.findMany({
       where: { role: "VENDAS" },
       select: { id: true, name: true, status: true },
+      orderBy: { name: "asc" },
+    }),
+    // Usuários de qualquer perfil — um lead pode estar atribuído a alguém que
+    // não é vendedor (admin, captação). A matriz precisa de uma coluna para
+    // cada responsável, senão o TOTAL não fecha com o total real de leads.
+    prisma.user.findMany({
+      select: { id: true, name: true, role: true },
       orderBy: { name: "asc" },
     }),
     // Pipeline atual (todos os leads) — base da matriz de status
@@ -299,20 +307,48 @@ export default async function CaptacaoDashboardPage({
   const contagemStatus = (vendedor: string, status: string) =>
     statusPorVendedor.get(`${vendedor}|${status}`) ?? 0;
 
-  // Colunas da matriz: vendedores + uma coluna para os leads sem vendedor
-  // (quando existem), para que o TOTAL feche com a soma das colunas.
+  // Colunas da matriz: vendedores + quem tiver leads atribuídos (qualquer
+  // perfil) + uma coluna para os leads sem responsável (quando existem),
+  // para que o TOTAL feche com a soma das colunas.
+  //
+  // Antes, só entravam na matriz os usuários com perfil VENDAS: os leads
+  // atribuídos a um admin ou à captação sumiam do quadro e o "TOTAL VÁLIDO"
+  // não batia com o total de leads.
   const leadsSemVendedor = leadsPipeline.filter((l) => !l.assignedToId).length;
+  const nomePorUsuario = new Map(usuarios.map((u) => [u.id, u.name]));
+  const responsaveisComLeads = new Map<string, string>();
+  for (const lead of leadsPipeline) {
+    if (lead.assignedToId && !responsaveisComLeads.has(lead.assignedToId)) {
+      responsaveisComLeads.set(
+        lead.assignedToId,
+        nomePorUsuario.get(lead.assignedToId) ?? "Responsável"
+      );
+    }
+  }
+  const idsVendedoresSet = new Set(idsVendedores);
+  // Responsáveis: os vendedores da equipe + quem mais tiver lead atribuído.
+  const responsaveis: { id: string; name: string }[] = [
+    ...vendedores.map((v) => ({ id: v.id, name: v.name })),
+    ...[...responsaveisComLeads.entries()]
+      .filter(([id]) => !idsVendedoresSet.has(id))
+      .map(([id, nome]) => ({ id, name: nome })),
+  ];
   const colunasMatriz: { id: string; nome: string }[] = [
-    ...vendedores.map((v) => ({ id: v.id, nome: v.name })),
+    ...responsaveis.map((r) => ({ id: r.id, nome: r.name })),
     ...(leadsSemVendedor > 0 ? [{ id: "__sem__", nome: "SEM VENDEDOR" }] : []),
   ];
 
-  // Matrículas por vendedor (acumulado do sistema)
+  // Matrículas por responsável do LEAD (e não por quem registrou a
+  // matrícula): no modelo antigo da cliente, o MATR RANKING é o total de
+  // matrículas do vendedor — as matrículas dos leads dele. Quando a
+  // matrícula é registrada por outra pessoa (admin, captação), a % de
+  // fechamento do vendedor aparecia 0%.
   const matrPorVendedor = new Map<string, number>();
   for (const m of matriculas) {
+    const responsavel = m.lead.assignedToId ?? "__sem__";
     matrPorVendedor.set(
-      m.enrolledById,
-      (matrPorVendedor.get(m.enrolledById) ?? 0) + 1
+      responsavel,
+      (matrPorVendedor.get(responsavel) ?? 0) + 1
     );
   }
 
@@ -363,9 +399,11 @@ export default async function CaptacaoDashboardPage({
     for (const m of matriculas) {
       if (m.createdAt < inicioMes || m.createdAt > fimMes) continue;
       if (!daFonte(f, m.lead)) continue;
+      // Mesmo critério da matriz: a matrícula é do responsável do LEAD.
+      const responsavel = m.lead.assignedToId ?? "__sem__";
       matrPorVendedorFonte.set(
-        m.enrolledById,
-        (matrPorVendedorFonte.get(m.enrolledById) ?? 0) + 1
+        responsavel,
+        (matrPorVendedorFonte.get(responsavel) ?? 0) + 1
       );
     }
     return {
@@ -530,10 +568,12 @@ export default async function CaptacaoDashboardPage({
     for (const m of matriculas) {
       if (m.createdAt < inicioMes || m.createdAt > fimMes) continue;
       const origem = (m[campo] ?? "").trim() ? 1 : 0;
-      const atual = porVendedor.get(m.enrolledById) ?? { matr: 0, origem: 0 };
+      // Mesma regra da matriz: a matrícula conta para o responsável do LEAD.
+      const responsavel = m.lead.assignedToId ?? "__sem__";
+      const atual = porVendedor.get(responsavel) ?? { matr: 0, origem: 0 };
       atual.matr += 1;
       atual.origem += origem;
-      porVendedor.set(m.enrolledById, atual);
+      porVendedor.set(responsavel, atual);
       totalMatr += 1;
       totalOrigem += origem;
     }
@@ -602,8 +642,10 @@ export default async function CaptacaoDashboardPage({
     for (const m of matriculas) {
       if (m.courseId !== curso.id) continue;
       if (m.createdAt < inicioMes || m.createdAt > fimMes) continue;
-      matrPorVendedorCurso[m.enrolledById] =
-        (matrPorVendedorCurso[m.enrolledById] ?? 0) + 1;
+      // Mesma regra da matriz: a matrícula conta para o responsável do LEAD.
+      const responsavel = m.lead.assignedToId ?? "__sem__";
+      matrPorVendedorCurso[responsavel] =
+        (matrPorVendedorCurso[responsavel] ?? 0) + 1;
     }
     const matrTotal = Object.values(matrPorVendedorCurso).reduce(
       (a, b) => a + b,
@@ -900,22 +942,22 @@ export default async function CaptacaoDashboardPage({
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-                      <th className="px-3 py-2">Vendedor</th>
+                      <th className="px-3 py-2">Responsável</th>
                       <th className="px-3 py-2 text-center">Clientes</th>
                       <th className="px-3 py-2 text-center">Matr.</th>
                       <th className="px-3 py-2 text-center">% Fecha</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {vendedores.length === 0 ? (
+                    {responsaveis.length === 0 ? (
                       <tr>
                         <td colSpan={4} className="px-3 py-4 text-center text-xs text-slate-500">
-                          Nenhum vendedor cadastrado
+                          Nenhum responsável cadastrado
                         </td>
                       </tr>
                     ) : (
                       <>
-                        {vendedores.map((v) => {
+                        {responsaveis.map((v) => {
                           const clientes = bloco.leadsPorVendedor.get(v.id) ?? 0;
                           const matr = bloco.matrPorVendedor.get(v.id) ?? 0;
                           return (
@@ -1450,7 +1492,7 @@ export default async function CaptacaoDashboardPage({
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-                      <th className="px-3 py-2">Vendedor</th>
+                      <th className="px-3 py-2">Responsável</th>
                       <th className="px-3 py-2 text-center">Qtd matr.</th>
                       <th className="px-3 py-2 text-center">
                         {bloco.rotulo.startsWith("SEGUIDORES") ? "Seguidores" : "Cadastro"}
@@ -1459,15 +1501,15 @@ export default async function CaptacaoDashboardPage({
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {vendedores.length === 0 ? (
+                    {responsaveis.length === 0 ? (
                       <tr>
                         <td colSpan={4} className="px-3 py-4 text-center text-xs text-slate-500">
-                          Nenhum vendedor cadastrado
+                          Nenhum responsável cadastrado
                         </td>
                       </tr>
                     ) : (
                       <>
-                        {vendedores.map((v) => {
+                        {responsaveis.map((v) => {
                           const dados = bloco.porVendedor.get(v.id) ?? {
                             matr: 0,
                             origem: 0,
