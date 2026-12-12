@@ -789,6 +789,8 @@ enum AuditAction {
   USER_CREATED
   USER_UPDATED
   USER_DEACTIVATED
+  // Sprint 31 — redefinição de senha de colaborador pelo administrador
+  USER_PASSWORD_RESET
   DOCUMENT_UPLOADED
   COURSE_CREATED
   COURSE_UPDATED

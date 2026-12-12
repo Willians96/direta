@@ -186,8 +186,10 @@ function LoginForm() {
             <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
               <span className="font-medium">Esqueceu a senha?</span> Peça ao administrador da
               escola para redefinir a sua senha em{" "}
-              <span className="font-mono">Administração → Usuários</span>. Depois de entrar, troque
-              a senha em <span className="font-mono">Meu Perfil → Alterar senha</span>.
+              <span className="font-mono">Administração → Usuários</span> (no lápis{" "}
+              <span className="font-mono">Editar colaborador</span>, aba{" "}
+              <span className="font-mono">Senha de acesso</span>). Depois de entrar, troque
+              a senha em <span className="font-mono">Meu Perfil → Trocar senha</span>.
             </div>
           )}
 

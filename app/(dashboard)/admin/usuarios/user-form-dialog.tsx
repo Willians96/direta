@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Loader2, Plus, Pencil, UserCog, MapPin, IdCard, Phone } from "lucide-react";
+import { Loader2, Plus, Pencil, UserCog, MapPin, IdCard, Phone, Lock, Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +44,9 @@ const userSchema = z.object({
   fullName: z.string().min(3, "Mínimo 3 caracteres"),
   email: z.string().email("E-mail inválido"),
   password: z.string().optional(),
+  // Redefinição de senha de um colaborador já cadastrado (Sprint 31).
+  newPassword: z.string().optional(),
+  confirmPassword: z.string().optional(),
   role: z.enum(["ADMIN", "CAPTACAO", "VENDAS", "RECEPCAO"]),
   status: z.enum(["ATIVO", "INATIVO"]).optional(),
   phone: z.string().optional(),
@@ -114,6 +117,20 @@ function paraInputDate(valor?: string | null): string {
   ).padStart(2, "0")}`;
 }
 
+/**
+ * Senha sugerida para a redefinição (Sprint 31): 4 caracteres + "@" + 4
+ * caracteres, sem letras ambíguas (0/O, 1/l/I) para facilitar a digitação.
+ */
+function gerarSenhaSugerida(): string {
+  const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  const bloco = (quantidade: number) => {
+    const buffer = new Uint32Array(quantidade);
+    crypto.getRandomValues(buffer);
+    return Array.from(buffer, (v) => alfabeto[v % alfabeto.length]).join("");
+  };
+  return `${bloco(4)}@${bloco(4)}`;
+}
+
 export function UserFormDialog({ user }: UserFormDialogProps) {
   const isEdit = !!user;
   const [open, setOpen] = useState(false);
@@ -123,6 +140,9 @@ export function UserFormDialog({ user }: UserFormDialogProps) {
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
   const [enviandoFoto, setEnviandoFoto] = useState(false);
   const inputFotoRef = useRef<HTMLInputElement>(null);
+  // Redefinição de senha (Sprint 31).
+  const [redefinirSenha, setRedefinirSenha] = useState(false);
+  const [mostrarSenha, setMostrarSenha] = useState(false);
 
   const {
     register,
@@ -187,8 +207,18 @@ export function UserFormDialog({ user }: UserFormDialogProps) {
   useEffect(() => {
     if (!open) {
       reset();
+      setRedefinirSenha(false);
+      setMostrarSenha(false);
     }
   }, [open, reset]);
+
+  /** Preenche os dois campos com uma senha sugerida e mostra o valor. */
+  function sugerirSenha() {
+    const senha = gerarSenhaSugerida();
+    setValue("newPassword", senha);
+    setValue("confirmPassword", senha);
+    setMostrarSenha(true);
+  }
 
   const onSubmit = handleSubmit((data) => {
     if (!isEdit && (!data.password || data.password.length < 6)) {
@@ -219,6 +249,12 @@ export function UserFormDialog({ user }: UserFormDialogProps) {
     formData.append("notes", data.notes ?? "");
     formData.append("showEnrollment", String(data.showEnrollment));
     if (data.avatarRef) formData.append("avatarRef", data.avatarRef);
+    // Redefinição de senha (Sprint 31): só vai no formulário quando o
+    // administrador marcou a opção.
+    if (isEdit && redefinirSenha) {
+      formData.append("newPassword", data.newPassword ?? "");
+      formData.append("confirmPassword", data.confirmPassword ?? "");
+    }
 
     startTransition(async () => {
       const action = isEdit
@@ -558,6 +594,99 @@ export function UserFormDialog({ user }: UserFormDialogProps) {
               </div>
             </div>
           </section>
+
+          {/* SENHA DE ACESSO — redefinição pelo administrador (Sprint 31) */}
+          {isEdit && (
+            <section className="space-y-3">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                <Lock className="h-4 w-4 text-direta-orange" />
+                Senha de acesso
+              </h3>
+
+              <div className="flex items-start gap-2 rounded-md border border-slate-200 bg-slate-50 p-3">
+                <input
+                  id="redefinirSenha"
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-direta-orange"
+                  checked={redefinirSenha}
+                  onChange={(e) => {
+                    setRedefinirSenha(e.target.checked);
+                    if (!e.target.checked) {
+                      setValue("newPassword", "");
+                      setValue("confirmPassword", "");
+                    }
+                  }}
+                />
+                <Label htmlFor="redefinirSenha" className="font-normal leading-snug">
+                  Redefinir a senha deste colaborador
+                  <span className="block text-[11px] text-slate-500">
+                    Use quando o colaborador esqueceu a senha. Sem marcar esta
+                    opção, a senha atual continua valendo.
+                  </span>
+                </Label>
+              </div>
+
+              {redefinirSenha && (
+                <div className="space-y-3 rounded-md border border-amber-200 bg-amber-50 p-3">
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="newPassword">Nova senha *</Label>
+                        <button
+                          type="button"
+                          onClick={sugerirSenha}
+                          className="text-[11px] font-medium text-direta-orange hover:underline"
+                        >
+                          Gerar senha
+                        </button>
+                      </div>
+                      <div className="relative">
+                        <Input
+                          id="newPassword"
+                          type={mostrarSenha ? "text" : "password"}
+                          autoComplete="new-password"
+                          className="pr-9"
+                          placeholder="mínimo 6 caracteres"
+                          {...register("newPassword")}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setMostrarSenha((v) => !v)}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          title={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
+                          aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
+                        >
+                          {mostrarSenha ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="confirmPassword">Confirmar nova senha *</Label>
+                      <Input
+                        id="confirmPassword"
+                        type={mostrarSenha ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder="repita a senha"
+                        {...register("confirmPassword")}
+                      />
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-amber-800">
+                    Passe a senha nova ao colaborador. A troca fica registrada na
+                    trilha de auditoria (a senha em si não é gravada). Ele pode
+                    trocar a senha depois em{" "}
+                    <span className="font-mono">Meu Perfil → Trocar senha</span>.
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
 
           {/* OBSERVAÇÕES */}
           <section className="space-y-3">

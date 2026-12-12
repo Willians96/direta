@@ -231,6 +231,32 @@ export async function updateUserAction(
       };
     }
 
+    // Redefinição de senha (Sprint 31): pedido da cliente em 12/12 — "na hora de
+    // redefinir a senha do colaborador, não achei o campo no editar os dados".
+    // Válido antes de gravar qualquer coisa: se a senha vier errada, nada é
+    // salvo. Campo vazio = senha não muda.
+    const novaSenha = ((formData.get("newPassword") as string) || "").trim();
+    const confirmaSenha = ((formData.get("confirmPassword") as string) || "").trim();
+    let redefinirSenha = false;
+    if (novaSenha || confirmaSenha) {
+      if (!novaSenha || !confirmaSenha) {
+        return {
+          ok: false,
+          error: "Preencha a nova senha e a confirmação.",
+        };
+      }
+      if (novaSenha !== confirmaSenha) {
+        return { ok: false, error: "A confirmação não confere com a nova senha." };
+      }
+      if (novaSenha.length < 6) {
+        return {
+          ok: false,
+          error: "A nova senha precisa ter no mínimo 6 caracteres.",
+        };
+      }
+      redefinirSenha = true;
+    }
+
     const before = await prisma.user.findUnique({ where: { id } });
     if (!before) return { ok: false, error: "Usuário não encontrado." };
 
@@ -290,6 +316,10 @@ export async function updateUserAction(
       }
     }
 
+    const passwordHash = redefinirSenha
+      ? await bcrypt.hash(novaSenha, 10)
+      : undefined;
+
     const user = await prisma.user.update({
       where: { id },
       data: {
@@ -298,6 +328,7 @@ export async function updateUserAction(
         role: parsed.data.role,
         phone: parsed.data.phone,
         status: parsed.data.status,
+        ...(passwordHash ? { passwordHash } : {}),
         code: parsed.data.code || null,
         admissionDate: parsed.data.admissionDate
           ? new Date(parsed.data.admissionDate)
@@ -342,8 +373,27 @@ export async function updateUserAction(
       });
     }
 
+    // Redefinição de senha: registro próprio na trilha de auditoria (a senha
+    // nunca é gravada no log).
+    if (redefinirSenha) {
+      await prisma.enrollmentAudit.create({
+        data: {
+          action: "USER_PASSWORD_RESET",
+          actorId: adminId,
+          targetType: "User",
+          targetId: user.id,
+          details: `Senha redefinida para ${user.name} (${user.role})`,
+        },
+      });
+    }
+
     revalidatePath("/admin/usuarios");
-    return { ok: true, message: "Usuário atualizado!" };
+    return {
+      ok: true,
+      message: redefinirSenha
+        ? "Usuário atualizado e senha redefinida!"
+        : "Usuário atualizado!",
+    };
   } catch (e: any) {
     return { ok: false, error: e.message ?? "Erro ao atualizar usuário." };
   }
